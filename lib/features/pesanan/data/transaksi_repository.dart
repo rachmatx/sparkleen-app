@@ -1,4 +1,5 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/delivery/delivery_fee.dart';
 import '../../nota/data/nota_data.dart';
 import 'transaksi_detail.dart';
 import 'transaksi_ringkas.dart';
@@ -51,6 +52,27 @@ class TransaksiRepository {
   Future<TransaksiDetail> detail(int id) async {
     final response = await _client.get('/transaksi/$id');
     return TransaksiDetail.fromJson(response.asMap);
+  }
+
+  /// Asks the outlet to deliver a walk-in order ("Antar saja"). The server
+  /// recomputes distance and fee from the outlet and address pins; the values
+  /// sent here are the app's estimate, for logging and comparison.
+  Future<void> requestDelivery(
+    int id, {
+    required int addressId,
+    DeliveryFee? fee,
+  }) async {
+    await _client.post(
+      '/transaksi/$id/antar',
+      body: {
+        'id_alamat': addressId,
+        'jenis_antar': DeliveryMode.delivery.apiValue,
+        'jarak_km': ?fee == null
+            ? null
+            : (fee.distanceKm * 100).roundToDouble() / 100,
+        'ongkir': ?fee?.amount,
+      },
+    );
   }
 
   Future<NotaData> nota(int id) async {

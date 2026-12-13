@@ -1,3 +1,6 @@
+import 'package:sparkleen_mobile/core/map/geo_point.dart';
+import 'package:sparkleen_mobile/features/home/data/outlet_info.dart';
+import 'package:sparkleen_mobile/core/delivery/delivery_fee.dart';
 import 'package:sparkleen_mobile/features/alamat/application/address_controller.dart';
 
 import '../support/address_fakes.dart';
@@ -72,6 +75,8 @@ class FakePickupRepository implements PickupRepository {
     required String slot,
     String note = '',
     int? addressId,
+    DeliveryMode deliveryMode = DeliveryMode.pickup,
+    DeliveryFee? fee,
   }) async {
     creates++;
     submitted = {
@@ -82,6 +87,8 @@ class FakePickupRepository implements PickupRepository {
       'tgl_jemput': date,
       'slot_jemput': slot,
       'catatan': note,
+      'jenis_antar': deliveryMode.apiValue,
+      'ongkir': fee?.amount,
     };
     if (createError != null) throw createError!;
     if (pendingCreate != null) return pendingCreate!.future;
@@ -99,14 +106,18 @@ Widget app(
   Widget page, {
   Brightness brightness = Brightness.light,
   double scale = 1,
+  FakeAddresses? addresses,
+  OutletInfo outlet = testOutlet,
 }) => ProviderScope(
   retry: (_, _) => null,
   overrides: [
-    addressRepositoryProvider.overrideWithValue(FakeAddresses()),
+    addressRepositoryProvider.overrideWithValue(addresses ?? FakeAddresses()),
     pickupRepositoryProvider.overrideWithValue(repository),
     authControllerProvider.overrideWith(_Auth.new),
     homeRepositoryProvider.overrideWithValue(
-      FakeHomeRepository()..layananResult = testLayanan,
+      FakeHomeRepository()
+        ..layananResult = testLayanan
+        ..outletResult = outlet,
     ),
   ],
   child: MaterialApp(
@@ -124,10 +135,14 @@ Future<void> openForm(
   WidgetTester tester,
   FakePickupRepository repository, {
   int? initialServiceId,
+  FakeAddresses? addresses,
+  OutletInfo outlet = testOutlet,
 }) async {
   await tester.pumpWidget(
     app(
       repository,
+      addresses: addresses,
+      outlet: outlet,
       Builder(
         builder: (context) => Scaffold(
           body: TextButton(
@@ -167,6 +182,14 @@ Future<void> fillForm(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+const pinnedOutlet = OutletInfo(
+  nama: 'Sparkleen Laundry',
+  noWa: '6281234567890',
+  alamat: 'Jl. Contoh No. 1',
+  latitude: -6.4025,
+  longitude: 106.7942,
+);
+
 void main() {
   setUpAll(() async => initializeDateFormatting('id_ID'));
   test('unknown status stays unknown instead of showing confirmed', () {
@@ -174,6 +197,69 @@ void main() {
     expect(item.isActive, false);
     expect(item.canCancel, false);
     expect(item.statusLabel, 'Status belum tersedia');
+  });
+  testWidgets('pinned address and outlet give a per-km courier fee', (
+    tester,
+  ) async {
+    final repo = FakePickupRepository();
+    await openForm(
+      tester,
+      repo,
+      // ~3,3 km north of the outlet: billed as 3 km.
+      addresses: FakeAddresses()
+        ..items = [savedAddress(point: const GeoPoint(-6.3725, 106.7942))],
+      outlet: pinnedOutlet,
+    );
+    await fillForm(tester);
+    String fee() =>
+        tester.widget<Text>(find.byKey(const Key('pickup-delivery-fee'))).data!;
+    expect(fee(), 'Rp 6.000');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('pickup-delivery-hint'))).data,
+      contains('3 km'),
+    );
+    await tester.ensureVisible(
+      find.byKey(const Key('pickup-mode-jemput_antar')),
+    );
+    await tester.tap(find.byKey(const Key('pickup-mode-jemput_antar')));
+    await tester.pumpAndSettle();
+    expect(fee(), 'Rp 9.000');
+    final laundry = (testLayanan.first.hargaPerKg * 4.5).round();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('pickup-estimate'))).data,
+      formatRupiah(laundry + 9000),
+    );
+    await tester.tap(find.text('Kirim permintaan jemput'));
+    await tester.pumpAndSettle();
+    expect(repo.submitted?['jenis_antar'], 'jemput_antar');
+    expect(repo.submitted?['ongkir'], 9000);
+    expect(
+      repo.submitted?['catatan'],
+      startsWith('[Jemput + antar · 3 km · ongkir Rp'),
+    );
+  });
+  testWidgets('without an outlet location the fee is left to the outlet', (
+    tester,
+  ) async {
+    final repo = FakePickupRepository();
+    await openForm(
+      tester,
+      repo,
+      addresses: FakeAddresses()
+        ..items = [savedAddress(point: const GeoPoint(-6.3725, 106.7942))],
+    );
+    await fillForm(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('pickup-delivery-fee'))).data,
+      'Dihitung outlet',
+    );
+    await tester.tap(find.text('Kirim permintaan jemput'));
+    await tester.pumpAndSettle();
+    expect(repo.submitted?['ongkir'], isNull);
+    expect(
+      repo.submitted?['catatan'],
+      startsWith('[Jemput saja · ongkir dihitung outlet]'),
+    );
   });
   testWidgets('address without a map pin invites the customer to add one', (
     tester,
@@ -277,7 +363,10 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.textContaining('14.000'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('pickup-estimate'))).data,
+      contains('14.000'),
+    );
     await tester.tap(find.text('Kirim permintaan jemput'));
     await tester.pumpAndSettle();
     expect(repository.submitted?['id_layanan'], 1);

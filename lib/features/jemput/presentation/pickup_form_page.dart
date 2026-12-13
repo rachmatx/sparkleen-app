@@ -13,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/delivery/delivery_fee.dart';
+import '../../../core/map/geo_point.dart';
 import '../../../core/providers.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_button.dart';
@@ -20,6 +22,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../home/application/home_providers.dart';
 import '../../home/data/layanan.dart';
+import '../../home/data/outlet_info.dart';
 import '../application/pickup_controller.dart';
 
 class PickupFormPage extends ConsumerStatefulWidget {
@@ -42,6 +45,7 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
   late int? _serviceId = widget.initialServiceId;
   DateTime _date = jakartaCalendarDate(daysAfter: 1);
   String _slot = 'siang';
+  DeliveryMode _mode = DeliveryMode.pickup;
   bool _busy = false;
   ApiException? _error;
   @override
@@ -146,6 +150,14 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
   }
 
   void _changed() => setState(() => _error = null);
+
+  DeliveryFee? _deliveryFee(OutletInfo? outlet) => DeliveryFee.estimate(
+    mode: _mode,
+    outlet: outlet != null && outlet.hasCoordinates
+        ? GeoPoint(outlet.latitude!, outlet.longitude!)
+        : null,
+    customer: _selectedAddress?.point,
+  );
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
     if (!_form.currentState!.validate() ||
@@ -155,6 +167,12 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
       return;
     }
     final revision = ref.read(customerSessionRevisionProvider);
+    final fee = _deliveryFee(ref.read(outletProvider).value);
+    final userNote = _note.text.trim();
+    final note = [
+      deliveryNoteTag(_mode, fee),
+      ?userNote.isEmpty ? null : userNote,
+    ].join(' ');
     setState(() {
       _busy = true;
       _error = null;
@@ -169,7 +187,9 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
             addressId: _selectedAddress!.id,
             date: DateFormat('yyyy-MM-dd').format(_date),
             slot: _slot,
-            note: _note.text.trim(),
+            note: note,
+            deliveryMode: _mode,
+            fee: fee,
           );
       if (!mounted || revision != ref.read(customerSessionRevisionProvider)) {
         return;
@@ -261,6 +281,77 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
             weight <= 100
         ? (chosen.hargaPerKg * weight).round()
         : null;
+    final outlet = ref.watch(outletProvider);
+    final fee = _deliveryFee(outlet.value);
+    final total = estimate == null ? null : estimate + (fee?.amount ?? 0);
+    final String feeHint;
+    if (fee != null) {
+      feeHint =
+          '±${formatJarak(fee.distanceKm)} dari outlet · dihitung ${fee.billedKm} km × '
+          '${formatRupiah(_mode.ratePerKm)}';
+    } else if (outlet.isLoading) {
+      feeHint = 'Menghitung jarak dari outlet…';
+    } else if (_selectedAddress != null && _selectedAddress!.point == null) {
+      feeHint =
+          'Tandai titik peta alamatmu agar ongkir bisa dihitung. '
+          'Sementara ongkir dihitung outlet.';
+    } else {
+      feeHint = 'Ongkir dihitung outlet saat konfirmasi.';
+    }
+    final modeField = Column(
+      key: const Key('pickup-delivery-mode'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('Kurir', style: theme.textTheme.labelLarge),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final mode in const [
+              DeliveryMode.pickup,
+              DeliveryMode.pickupAndDelivery,
+            ])
+              ChoiceChip(
+                key: Key('pickup-mode-${mode.apiValue}'),
+                label: Text(
+                  '${mode.label} · ${formatRupiah(mode.ratePerKm)}/km',
+                ),
+                selected: _mode == mode,
+                showCheckmark: false,
+                onSelected: _busy
+                    ? null
+                    : (_) => setState(() {
+                        _mode = mode;
+                        _error = null;
+                      }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          runSpacing: 2,
+          children: [
+            Text('Ongkir', style: theme.textTheme.bodyMedium),
+            Text(
+              fee == null ? 'Dihitung outlet' : formatRupiah(fee.amount),
+              key: const Key('pickup-delivery-fee'),
+              style: theme.textTheme.titleSmall,
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          feeHint,
+          key: const Key('pickup-delivery-hint'),
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
     Widget label(String text) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(text, style: theme.textTheme.labelLarge),
@@ -368,14 +459,21 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
                 children: [
                   Text('Perkiraan biaya', style: theme.textTheme.bodySmall),
                   Text(
-                    estimate == null
-                        ? 'Belum dihitung'
-                        : formatRupiah(estimate),
+                    total == null ? 'Belum dihitung' : formatRupiah(total),
                     key: const Key('pickup-estimate'),
                     style: theme.textTheme.titleMedium,
                   ),
                 ],
               ),
+              if (estimate != null)
+                Text(
+                  fee == null
+                      ? 'Cucian ${formatRupiah(estimate)} · ongkir dihitung outlet'
+                      : 'Cucian ${formatRupiah(estimate)} + ongkir '
+                            '${formatRupiah(fee.amount)}',
+                  key: const Key('pickup-cost-breakdown'),
+                  style: theme.textTheme.bodySmall,
+                ),
               const SizedBox(height: 2),
               Text(
                 '${_dateChipLabel(_date, today)} · $slotName · '
@@ -631,7 +729,9 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
                             ),
                           ],
                         ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 14),
+                      modeField,
+                      const SizedBox(height: 14),
                       dateField,
                       const SizedBox(height: 14),
                       slotField,
@@ -662,7 +762,8 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
                     key: const Key('pickup-note'),
                     controller: _note,
                     enabled: !_busy,
-                    maxLength: 255,
+                    // The rest of the 255 characters carries the courier tag.
+                    maxLength: 255 - deliveryNoteTagMaxLength,
                     maxLines: 2,
                     decoration: const InputDecoration(
                       labelText: 'Catatan (opsional)',
