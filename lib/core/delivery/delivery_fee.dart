@@ -42,7 +42,7 @@ class DeliveryFee {
   /// Straight-line distance, unrounded.
   final double distanceKm;
 
-  /// Distance rounded up to whole kilometres, at least 1.
+  /// Distance rounded down to whole kilometres, at least 1.
   final int billedKm;
   final int amount;
 
@@ -73,11 +73,12 @@ class DeliveryFee {
     );
   }
 
-  /// Whole kilometres, rounded up, with a 1 km minimum. Tiny float noise
-  /// (e.g. 3.0000000001) is not charged as an extra kilometre.
+  /// Whole kilometres, rounded down so the customer is never charged for a
+  /// partial kilometre, with a 1 km minimum. Float noise (e.g. 2.9999999999)
+  /// still counts as the full kilometre.
   static int billedKilometres(double distanceKm) {
     if (!distanceKm.isFinite || distanceKm <= 0) return 1;
-    final km = (distanceKm - 1e-6).ceil();
+    final km = (distanceKm + 1e-6).floor();
     return km < 1 ? 1 : km;
   }
 

@@ -205,7 +205,7 @@ void main() {
     await openForm(
       tester,
       repo,
-      // ~3,3 km north of the outlet: billed as 4 km.
+      // ~3,3 km north of the outlet: billed as 3 km.
       addresses: FakeAddresses()
         ..items = [savedAddress(point: const GeoPoint(-6.3725, 106.7942))],
       outlet: pinnedOutlet,
@@ -213,29 +213,29 @@ void main() {
     await fillForm(tester);
     String fee() =>
         tester.widget<Text>(find.byKey(const Key('pickup-delivery-fee'))).data!;
-    expect(fee(), 'Rp 8.000');
+    expect(fee(), 'Rp 6.000');
     expect(
       tester.widget<Text>(find.byKey(const Key('pickup-delivery-hint'))).data,
-      contains('4 km'),
+      contains('3 km'),
     );
     await tester.ensureVisible(
       find.byKey(const Key('pickup-mode-jemput_antar')),
     );
     await tester.tap(find.byKey(const Key('pickup-mode-jemput_antar')));
     await tester.pumpAndSettle();
-    expect(fee(), 'Rp 12.000');
+    expect(fee(), 'Rp 9.000');
     final laundry = (testLayanan.first.hargaPerKg * 4.5).round();
     expect(
       tester.widget<Text>(find.byKey(const Key('pickup-estimate'))).data,
-      formatRupiah(laundry + 12000),
+      formatRupiah(laundry + 9000),
     );
     await tester.tap(find.text('Kirim permintaan jemput'));
     await tester.pumpAndSettle();
     expect(repo.submitted?['jenis_antar'], 'jemput_antar');
-    expect(repo.submitted?['ongkir'], 12000);
+    expect(repo.submitted?['ongkir'], 9000);
     expect(
       repo.submitted?['catatan'],
-      startsWith('[Jemput + antar · 4 km · ongkir Rp'),
+      startsWith('[Jemput + antar · 3 km · ongkir Rp'),
     );
   });
   testWidgets('without an outlet location the fee is left to the outlet', (

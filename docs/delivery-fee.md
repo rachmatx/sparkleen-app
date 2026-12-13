@@ -11,7 +11,7 @@ Status Desember 2026: aplikasi menampilkan **perkiraan** ongkir dan mengirim pil
 | `antar` | Antar saja (cucian dibawa sendiri ke outlet) | Rp2.000/km |
 
 - Jarak = garis lurus (haversine/Vincenty, WGS84) dari koordinat outlet (`outlet.latitude`/`outlet.longitude`) ke titik alamat pelanggan.
-- Dibulatkan **ke atas per km**, **minimal 1 km**. Contoh 2,3 km jemput + antar = 3 × Rp3.000 = Rp9.000.
+- Dibulatkan **ke bawah per km** (permintaan Rachmat, agar tidak membebani pelanggan), **minimal 1 km**. Contoh 2,8 km jemput + antar = 2 × Rp3.000 = Rp6.000; 0,6 km = 1 km.
 - Jika koordinat outlet atau alamat tidak ada: `jarak_km` dan `ongkir` `null`; kasir menentukan ongkir saat konfirmasi.
 - Titik alamat: kolom `latitude`/`longitude` jika sudah ada, jika belum dari tautan `· Peta: https://maps.google.com/?q=lat,lng` di `patokan` (lihat `docs/customer-location-pin.md`).
 - Implementasi app: `lib/core/delivery/delivery_fee.dart`. Server sebaiknya memakai rumus yang sama agar angka di app cocok.
@@ -28,7 +28,7 @@ Body tambahan dari app:
 
 Server menyimpan `jenis_antar`, `jarak_km`, `ongkir` di `tb_permintaan_jemput` dan mengembalikannya di objek permintaan. `estimasi_harga` tetap biaya cucian saja; app menjumlahkan `estimasi_harga + ongkir`.
 
-Selama backend belum mendukung, app menulis ringkasan di awal `catatan`, misalnya `[Jemput + antar · 4 km · ongkir Rp 12.000] Cuci pisah`, supaya kasir tetap tahu. Catatan pengguna dibatasi 205 karakter agar total tetap ≤255. Setelah backend menyimpan `jenis_antar`, tag ini bisa dihapus.
+Selama backend belum mendukung, app menulis ringkasan di awal `catatan`, misalnya `[Jemput + antar · 3 km · ongkir Rp 9.000] Cuci pisah`, supaya kasir tetap tahu. Catatan pengguna dibatasi 205 karakter agar total tetap ≤255. Setelah backend menyimpan `jenis_antar`, tag ini bisa dihapus.
 
 Saat permintaan `jemput_antar` dikonfirmasi menjadi transaksi, server membuat `antar` di transaksi (lihat di bawah) dengan alamat yang sama.
 
@@ -40,7 +40,7 @@ Saat permintaan `jemput_antar` dikonfirmasi menjadi transaksi, server membuat `a
   "jenis_antar": "antar",
   "alamat": "Jl. Melati No. 7, RT 2",
   "jarak_km": 3.32,
-  "ongkir": 8000
+  "ongkir": 6000
 }
 ```
 
@@ -50,7 +50,7 @@ Saat permintaan `jemput_antar` dikonfirmasi menjadi transaksi, server membuat `a
 
 Pelanggan meminta cucian yang dibawa sendiri ke outlet diantar pulang (Antar saja). Hanya untuk transaksi milik pelanggan yang belum `diambil` dan belum punya `antar`.
 
-Body: `{ "id_alamat": 3, "jenis_antar": "antar", "jarak_km": 3.32, "ongkir": 8000 }`. `jarak_km`/`ongkir` hanya perkiraan app.
+Body: `{ "id_alamat": 3, "jenis_antar": "antar", "jarak_km": 3.32, "ongkir": 6000 }`. `jarak_km`/`ongkir` hanya perkiraan app.
 
 Response `201`: objek transaksi detail dengan `antar` terisi. Error: `404 NOT_FOUND` (transaksi/alamat bukan milik pelanggan), `409 DELIVERY_EXISTS`, `409 ALREADY_COLLECTED`, `422 VALIDATION_ERROR`.
 

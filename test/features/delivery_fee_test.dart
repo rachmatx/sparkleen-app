@@ -37,19 +37,21 @@ void main() {
       expect(DeliveryMode.pickupAndDelivery.ratePerKm, 3000);
     });
 
-    test('rounds up to whole km with a 1 km minimum', () {
+    test('rounds down to whole km with a 1 km minimum', () {
       expect(DeliveryFee.billedKilometres(0), 1);
       expect(DeliveryFee.billedKilometres(0.4), 1);
       expect(DeliveryFee.billedKilometres(1), 1);
-      expect(DeliveryFee.billedKilometres(1.0000000001), 1);
-      expect(DeliveryFee.billedKilometres(2.3), 3);
+      expect(DeliveryFee.billedKilometres(1.9), 1);
+      expect(DeliveryFee.billedKilometres(2.3), 2);
+      expect(DeliveryFee.billedKilometres(2.9999999999), 3);
+      expect(DeliveryFee.billedKilometres(3.8), 3);
       expect(DeliveryFee.billedKilometres(double.nan), 1);
       final fee = DeliveryFee.forDistance(
         mode: DeliveryMode.pickupAndDelivery,
         distanceKm: 2.3,
       );
-      expect(fee.billedKm, 3);
-      expect(fee.amount, 9000);
+      expect(fee.billedKm, 2);
+      expect(fee.amount, 6000);
     });
 
     test('straight-line distance between pins', () {
@@ -172,11 +174,11 @@ void main() {
     final transaksi = await pumpCard(tester);
     expect(
       tester.widget<Text>(find.byKey(const Key('delivery-fee'))).data,
-      'Rp 8.000',
+      'Rp 6.000',
     );
     await tester.tap(find.text('Kirim permintaan antar'));
     await tester.pumpAndSettle();
-    expect(transaksi.deliveryCalls.single, (id: 87, addressId: 1, fee: 8000));
+    expect(transaksi.deliveryCalls.single, (id: 87, addressId: 1, fee: 6000));
     expect(find.text('Kirim permintaan antar'), findsNothing);
   });
 
