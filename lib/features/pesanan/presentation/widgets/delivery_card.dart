@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/delivery/delivery_fee.dart';
-import '../../../../core/map/geo_point.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -12,14 +11,8 @@ import '../../../alamat/application/address_controller.dart';
 import '../../../alamat/data/address_repository.dart';
 import '../../../alamat/presentation/address_page.dart';
 import '../../../home/application/home_providers.dart';
-import '../../../home/data/outlet_info.dart';
 import '../../application/pesanan_controller.dart';
 import '../../data/transaksi_detail.dart';
-
-GeoPoint? _outletPoint(OutletInfo? outlet) =>
-    outlet != null && outlet.hasCoordinates
-    ? GeoPoint(outlet.latitude!, outlet.longitude!)
-    : null;
 
 /// Delivery status for an order, or an offer to have it delivered
 /// ("Antar saja") when the customer dropped it off at the outlet.
@@ -194,7 +187,7 @@ class _DeliveryRequestSheetState extends ConsumerState<DeliveryRequestSheet> {
     final theme = Theme.of(context);
     final fee = DeliveryFee.estimate(
       mode: DeliveryMode.delivery,
-      outlet: _outletPoint(ref.watch(outletProvider).value),
+      outlet: ref.watch(outletProvider).value?.nearestPoint(_address?.point),
       customer: _address?.point,
     );
     return SafeArea(

@@ -217,12 +217,21 @@ Hanya layanan dengan `is_aktif = 1`, diurutkan berdasarkan nama.
     "jam_buka": "08:00",
     "jam_tutup": "21:00",
     "latitude": -6.4025,
-    "longitude": 106.7942
+    "longitude": 106.7942,
+    "id_outlet": 1,
+    "kode": "PUSAT",
+    "is_utama": true,
+    "cabang": [
+      { "id_outlet": 1, "kode": "PUSAT", "nama": "Sparkleen Laundry", "latitude": -6.4025, "longitude": 106.7942, "is_utama": true, "...": "..." },
+      { "id_outlet": 2, "kode": "CBG-02", "nama": "Sparkleen Margonda", "latitude": -6.37, "longitude": 106.83, "is_utama": false, "...": "..." }
+    ]
   }
 }
 ```
 
-Nilai diambil dari `Config\Outlet`, dapat dioverride lewat `.env` (`outlet.nama`, `outlet.noWa`, `outlet.alamat`, `outlet.jamBuka`, `outlet.jamTutup`, `outlet.latitude`, `outlet.longitude`).
+Sejak sparkleen-laundry PR #4 (Desember 2026) data outlet & cabang disimpan di tabel `tb_outlet` dan diatur pemilik/admin dari menu **Outlet & Cabang** di dashboard (dengan peta pemilih titik). Objek utama tetap outlet utama dengan key lama; `cabang` berisi semua outlet aktif (outlet utama termasuk). Kolom outlet utama yang kosong memakai cadangan env `OUTLET_*` / `outlet.*`.
+
+Permintaan jemput dilayani cabang aktif terdekat dari titik alamat pelanggan; aplikasi memakai cabang terdekat yang sama untuk perkiraan ongkir (`OutletInfo.nearestPoint`).
 
 `latitude` dan `longitude` opsional (angka atau string angka, WGS84). Jika kosong, tidak valid, atau `0,0`, aplikasi tidak menampilkan pratinjau peta dan tombol "Buka peta" mencari berdasarkan alamat. Tile peta memakai OpenStreetMap secara default; untuk produksi set `--dart-define=MAP_TILE_URL=...` (dan `MAP_ATTRIBUTION`) ke penyedia tile seperti MapTiler atau Stadia.
 
