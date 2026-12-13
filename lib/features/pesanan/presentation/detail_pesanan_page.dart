@@ -1,6 +1,7 @@
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_assets.dart';
 import '../../../core/widgets/app_artwork.dart';
+import '../../../core/widgets/service_artwork.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -191,13 +192,7 @@ class _ItemRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppArtwork(
-          asset:
-              AppAssets.serviceArtwork(name: item.namaLayanan) ??
-              AppAssets.home,
-          width: 48,
-          height: 48,
-        ),
+        ServiceArtwork(name: item.namaLayanan, width: 48, height: 48),
         const SizedBox(width: 12),
         Expanded(
           flex: 2,
