@@ -180,4 +180,7 @@ abstract final class AppIcons {
     0xe316,
     fontFamily: 'SparkleenIconsFill',
   );
+  static const whatsapp_logo = IconData(0xe5d0, fontFamily: 'SparkleenIcons');
+  static const phone = IconData(0xe3b8, fontFamily: 'SparkleenIcons');
+  static const x_circle = IconData(0xe4f8, fontFamily: 'SparkleenIcons');
 }

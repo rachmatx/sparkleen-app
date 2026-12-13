@@ -278,16 +278,26 @@ void main() {
     final repo = FakePickupRepository()..items = [pickup()];
     await tester.pumpWidget(app(repo, const PickupPage()));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byTooltip('Batalkan permintaan'));
+    final cancelButton = find.widgetWithText(
+      OutlinedButton,
+      'Batalkan penjemputan',
+    );
+    await tester.ensureVisible(cancelButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Batalkan permintaan'));
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Batalkan penjemputan?'), findsOneWidget);
+    expect(find.textContaining('kurir tidak akan datang'), findsOneWidget);
+    await tester.tap(find.text('Tetap jemput'));
     await tester.pumpAndSettle();
     expect(repo.cancels, 0);
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ya, batalkan'));
     await tester.pumpAndSettle();
     expect(repo.cancels, 1);
     expect(find.text('Dibatalkan'), findsOneWidget);
-    expect(find.byTooltip('Batalkan permintaan'), findsNothing);
+    expect(find.text('Batalkan penjemputan'), findsNothing);
   });
   testWidgets(
     'processed pickup cannot be cancelled and rejected pickup explains why',
@@ -299,7 +309,7 @@ void main() {
         ];
       await tester.pumpWidget(app(repo, const PickupPage()));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Batalkan permintaan'), findsNothing);
+      expect(find.text('Batalkan penjemputan'), findsNothing);
       await tester.scrollUntilVisible(
         find.text('Permintaan ditolak'),
         150,
