@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_assets.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_artwork.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/status_chip.dart';
@@ -373,7 +374,7 @@ class _ServiceCard extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        builder: (context) => SafeArea(
+        builder: (sheetContext) => SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             child: Column(
@@ -396,10 +397,20 @@ class _ServiceCard extends StatelessWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 20),
+                AppButton(
+                  key: const Key('service-pickup'),
+                  label: 'Jemput dengan layanan ini',
+                  icon: AppIcons.local_shipping_outlined,
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    context.push('/jemput/baru?layanan=${layanan.id}');
+                  },
+                ),
+                const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Navigator.pop(sheetContext),
                     child: const Text('Tutup'),
                   ),
                 ),

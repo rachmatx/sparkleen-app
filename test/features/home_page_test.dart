@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sparkleen_mobile/core/api/api_exception.dart';
 import 'package:sparkleen_mobile/core/theme/app_theme.dart';
@@ -25,6 +26,28 @@ Widget _buildPage(FakeHomeRepository repository) {
       authControllerProvider.overrideWith(_AuthenticatedAuthController.new),
     ],
     child: MaterialApp(theme: buildAppTheme(), home: const HomePage()),
+  );
+}
+
+Widget _buildRouterPage(FakeHomeRepository repository) {
+  final router = GoRouter(
+    routes: [
+      GoRoute(path: '/', builder: (context, state) => const HomePage()),
+      GoRoute(
+        path: '/jemput/baru',
+        builder: (context, state) => Scaffold(
+          body: Text('form layanan ${state.uri.queryParameters['layanan']}'),
+        ),
+      ),
+    ],
+  );
+  return ProviderScope(
+    retry: (retryCount, error) => null,
+    overrides: [
+      homeRepositoryProvider.overrideWithValue(repository),
+      authControllerProvider.overrideWith(_AuthenticatedAuthController.new),
+    ],
+    child: MaterialApp.router(theme: buildAppTheme(), routerConfig: router),
   );
 }
 
@@ -78,6 +101,31 @@ void main() {
     await tester.scrollUntilVisible(find.text('sparkleen laundry'), 200);
     expect(find.text('sparkleen laundry'), findsOneWidget);
     expect(find.text('4 transaksi'), findsNothing);
+  });
+
+  testWidgets('sheet layanan membuka form jemput dengan layanan terpilih', (
+    tester,
+  ) async {
+    final repository = FakeHomeRepository()..layananResult = testLayanan;
+
+    await tester.pumpWidget(_buildRouterPage(repository));
+    await _settleData(tester);
+
+    await tester.scrollUntilVisible(find.text('Cuci Kering'), 200);
+    await tester.ensureVisible(find.text('Cuci Kering'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cuci Kering'));
+    await tester.pumpAndSettle();
+
+    final cta = find.byKey(const Key('service-pickup'));
+    expect(cta, findsOneWidget);
+    expect(find.text('Jemput dengan layanan ini'), findsOneWidget);
+    await tester.ensureVisible(cta);
+    await tester.tap(cta);
+    await tester.pumpAndSettle();
+
+    expect(find.text('form layanan 1'), findsOneWidget);
+    expect(find.text('Jemput dengan layanan ini'), findsNothing);
   });
 
   testWidgets('beranda menampilkan error dan tombol coba lagi', (tester) async {

@@ -120,8 +120,9 @@ Widget app(
 
 Future<void> openForm(
   WidgetTester tester,
-  FakePickupRepository repository,
-) async {
+  FakePickupRepository repository, {
+  int? initialServiceId,
+}) async {
   await tester.pumpWidget(
     app(
       repository,
@@ -130,7 +131,10 @@ Future<void> openForm(
           body: TextButton(
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute<void>(builder: (_) => const PickupFormPage()),
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    PickupFormPage(initialServiceId: initialServiceId),
+              ),
             ),
             child: const Text('Open form'),
           ),
@@ -206,6 +210,39 @@ void main() {
       expect(find.byType(PickupFormPage), findsNothing);
     },
   );
+  testWidgets('layanan dari beranda langsung terpilih beserta harganya', (
+    tester,
+  ) async {
+    final repository = FakePickupRepository();
+    await openForm(tester, repository, initialServiceId: 1);
+
+    expect(find.byKey(const Key('pickup-service-price')), findsOneWidget);
+    expect(find.textContaining('7.000'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('pickup-weight')), '2');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kirim permintaan jemput'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('14.000'), findsOneWidget);
+    await tester.tap(find.text('Kirim permintaan jemput'));
+    await tester.pumpAndSettle();
+    expect(repository.submitted?['id_layanan'], 1);
+  });
+
+  testWidgets('layanan awal yang tidak dikenal tetap wajib dipilih', (
+    tester,
+  ) async {
+    final repository = FakePickupRepository();
+    await openForm(tester, repository, initialServiceId: 999);
+
+    expect(find.byKey(const Key('pickup-service-price')), findsNothing);
+    expect(find.text('Pilih layanan'), findsOneWidget);
+  });
+
   testWidgets('server conflict remains on form and shows a useful error', (
     tester,
   ) async {

@@ -128,7 +128,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/jemput', builder: (context, state) => const PickupPage()),
       GoRoute(
         path: '/jemput/baru',
-        builder: (context, state) => const PickupFormPage(),
+        builder: (context, state) => PickupFormPage(
+          initialServiceId: int.tryParse(
+            state.uri.queryParameters['layanan'] ?? '',
+          ),
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
