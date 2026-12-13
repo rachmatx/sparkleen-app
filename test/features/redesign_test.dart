@@ -249,7 +249,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Cuci Kering'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Cuci Kering'),
+      200,
+      scrollable: verticalScrollable.first,
+    );
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -180));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cuci Kering'));
@@ -259,7 +263,11 @@ void main() {
     expect(find.byType(ServiceArtwork), findsWidgets);
     await tester.tap(find.text('Tutup'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Chat WhatsApp'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Chat WhatsApp'),
+      200,
+      scrollable: verticalScrollable.first,
+    );
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chat WhatsApp'));
@@ -284,7 +292,11 @@ void main() {
     ScaffoldMessenger.of(tester.element(find.byType(HomePage)))
         .removeCurrentSnackBar();
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('15 poin'), -400);
+    await tester.scrollUntilVisible(
+      find.text('15 poin'),
+      -400,
+      scrollable: verticalScrollable.first,
+    );
     await tester.tap(find.text('15 poin'));
     await tester.pumpAndSettle();
     expect(find.byType(LoyaltyPage), findsOneWidget);
@@ -322,7 +334,11 @@ void main() {
     await tester.tap(find.text('Detail'));
     await tester.pumpAndSettle();
     expect(find.byType(DetailPesananPage), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Lihat Nota'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Lihat Nota'),
+      200,
+      scrollable: verticalScrollable.first,
+    );
     await tester.ensureVisible(find.text('Lihat Nota'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lihat Nota'));
@@ -331,3 +347,11 @@ void main() {
     expect(find.text('4821'), findsNothing);
   });
 }
+
+/// Scrollable vertikal yang tampil. Shell kini memakai PageView horizontal,
+/// jadi `find.byType(Scrollable)` tidak lagi tunggal.
+final verticalScrollable = find.byWidgetPredicate(
+  (widget) =>
+      widget is Scrollable &&
+      axisDirectionToAxis(widget.axisDirection) == Axis.vertical,
+);

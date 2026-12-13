@@ -24,6 +24,7 @@ import '../../features/profil/presentation/profil_page.dart';
 import '../../features/profil/presentation/edit_profil_page.dart';
 import '../../features/splash/splash_page.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/swipe_navigation.dart';
 import '../../features/pengaturan/presentation/settings_page.dart';
 import '../api/api_config.dart';
 import '../settings/server_page.dart';
@@ -134,9 +135,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ),
       ),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, navigationShell) =>
             AppShell(navigationShell: navigationShell),
+        // Tab Beranda/Pesanan/Profil bisa digeser; tiap cabang tetap hidup.
+        navigatorContainerBuilder: (context, navigationShell, children) =>
+            SwipeBranchContainer(
+              currentIndex: navigationShell.currentIndex,
+              onIndexChanged: navigationShell.goBranch,
+              children: children,
+            ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -147,6 +155,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: '/pesanan',
@@ -155,6 +164,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: '/profil',

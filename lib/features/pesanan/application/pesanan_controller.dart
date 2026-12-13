@@ -57,12 +57,19 @@ final transaksiRepositoryProvider = Provider<TransaksiRepository>(
   (ref) => TransaksiRepository(ref.watch(apiClientProvider)),
 );
 
+/// Satu daftar per segmen (Aktif/Selesai/Semua) agar halaman segmen bisa
+/// digeser berdampingan tanpa saling menimpa data. `ref.invalidate(
+/// pesananControllerProvider)` tetap memuat ulang semua segmen.
 final pesananControllerProvider =
-    AsyncNotifierProvider<PesananController, PesananState>(
+    AsyncNotifierProvider.family<PesananController, PesananState, PesananScope>(
       PesananController.new,
     );
 
 class PesananController extends AsyncNotifier<PesananState> {
+  PesananController(this.scope);
+
+  final PesananScope scope;
+
   TransaksiRepository get _repository => ref.read(transaksiRepositoryProvider);
 
   int _requestEpoch = 0;
@@ -71,10 +78,10 @@ class PesananController extends AsyncNotifier<PesananState> {
   Future<PesananState> build() {
     ref.watch(customerSessionRevisionProvider);
     _requestEpoch++;
-    return _fetch(PesananScope.aktif, page: 1);
+    return _fetch(page: 1);
   }
 
-  Future<PesananState> _fetch(PesananScope scope, {required int page}) async {
+  Future<PesananState> _fetch({required int page}) async {
     final result = await _repository.list(
       status: scope.apiValue,
       page: page,
@@ -90,13 +97,6 @@ class PesananController extends AsyncNotifier<PesananState> {
     );
   }
 
-  Future<void> load(PesananScope scope) async {
-    final epoch = ++_requestEpoch;
-    state = const AsyncLoading<PesananState>();
-    final next = await AsyncValue.guard(() => _fetch(scope, page: 1));
-    if (ref.mounted && epoch == _requestEpoch) state = next;
-  }
-
   Future<void> loadMore() async {
     final epoch = _requestEpoch;
     final current = state.value;
@@ -106,7 +106,7 @@ class PesananController extends AsyncNotifier<PesananState> {
 
     try {
       final result = await _repository.list(
-        status: current.scope.apiValue,
+        status: scope.apiValue,
         page: current.page + 1,
         perPage: 20,
       );
@@ -136,10 +136,9 @@ class PesananController extends AsyncNotifier<PesananState> {
   }
 
   Future<void> refresh() async {
-    final scope = state.value?.scope ?? PesananScope.aktif;
     final epoch = ++_requestEpoch;
     final previous = state.value;
-    final next = await AsyncValue.guard(() => _fetch(scope, page: 1));
+    final next = await AsyncValue.guard(() => _fetch(page: 1));
     if (ref.mounted && epoch == _requestEpoch) {
       state = next.hasError && previous != null
           ? AsyncData(previous.copyWith(error: next.error))

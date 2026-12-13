@@ -3,6 +3,8 @@ import '../../../core/theme/app_icons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,6 +12,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/async_value_view.dart';
+import '../../../core/widgets/swipe_navigation.dart';
 import '../application/notification_controller.dart';
 import '../data/notification_repository.dart';
 
@@ -94,6 +97,33 @@ class NotificationPage extends ConsumerWidget {
     }
   }
 
+  /// Geser kartu = tandai dibaca tanpa membuka tujuannya. Kartu langsung
+  /// kembali ke tempatnya; titik "belum dibaca" hilang setelah server
+  /// menyimpan.
+  Future<bool> _swipeRead(
+    BuildContext context,
+    WidgetRef ref,
+    CustomerNotification item,
+  ) async {
+    unawaited(HapticFeedback.lightImpact());
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    unawaited(
+      ref.read(notificationsProvider.notifier).mark(id: item.id).then((ok) {
+        if (ok) {
+          messenger
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Ditandai sudah dibaca'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+        }
+      }),
+    );
+    return false;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(notificationsProvider);
@@ -118,7 +148,10 @@ class NotificationPage extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Kabar terbaru cucianmu.',
+                          view.result.unread > 0
+                              ? 'Kabar terbaru cucianmu. Geser notifikasi '
+                                    'untuk menandai sudah dibaca.'
+                              : 'Kabar terbaru cucianmu.',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
@@ -222,87 +255,97 @@ class NotificationPage extends ConsumerWidget {
                                 style: theme.textTheme.titleMedium,
                               ),
                             ),
-                          AppCard(
-                            color: item.unread ? colors.primaryContainer : null,
-                            padding: const EdgeInsets.all(16),
-                            onTap: view.busy
-                                ? null
-                                : () => _open(context, ref, item),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  switch (item.category) {
-                                    'payment' => AppIcons.payments_outlined,
-                                    'pickup' =>
-                                      AppIcons.local_shipping_outlined,
-                                    'loyalty' => AppIcons.stars_outlined,
-                                    _ =>
-                                      AppIcons.local_laundry_service_outlined,
-                                  },
-                                  color: colors.primary,
-                                  size: 24,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              item.title,
-                                              style: theme.textTheme.titleSmall
-                                                  ?.copyWith(
-                                                    fontWeight: item.unread
-                                                        ? FontWeight.w700
-                                                        : FontWeight.w500,
-                                                  ),
+                          _SwipeToRead(
+                            item: item,
+                            enabled: item.unread && !view.busy,
+                            onRead: () => _swipeRead(context, ref, item),
+                            child: AppCard(
+                              color: item.unread
+                                  ? colors.primaryContainer
+                                  : null,
+                              padding: const EdgeInsets.all(16),
+                              onTap: view.busy
+                                  ? null
+                                  : () => _open(context, ref, item),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    switch (item.category) {
+                                      'payment' => AppIcons.payments_outlined,
+                                      'pickup' =>
+                                        AppIcons.local_shipping_outlined,
+                                      'loyalty' => AppIcons.stars_outlined,
+                                      _ =>
+                                        AppIcons.local_laundry_service_outlined,
+                                    },
+                                    color: colors.primary,
+                                    size: 24,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                item.title,
+                                                style: theme
+                                                    .textTheme
+                                                    .titleSmall
+                                                    ?.copyWith(
+                                                      fontWeight: item.unread
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w500,
+                                                    ),
+                                              ),
                                             ),
-                                          ),
-                                          if (item.unread) ...[
-                                            const SizedBox(width: 10),
-                                            Semantics(
-                                              label: 'Belum dibaca',
-                                              child: Padding(
-                                                padding: const EdgeInsets.only(
-                                                  top: 5,
-                                                ),
-                                                child: Container(
-                                                  width: 8,
-                                                  height: 8,
-                                                  decoration: BoxDecoration(
-                                                    color: colors.primary,
-                                                    shape: BoxShape.circle,
+                                            if (item.unread) ...[
+                                              const SizedBox(width: 10),
+                                              Semantics(
+                                                label: 'Belum dibaca',
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        top: 5,
+                                                      ),
+                                                  child: Container(
+                                                    width: 8,
+                                                    height: 8,
+                                                    decoration: BoxDecoration(
+                                                      color: colors.primary,
+                                                      shape: BoxShape.circle,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
-                                            ),
+                                            ],
                                           ],
-                                        ],
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        item.body,
-                                        maxLines: 3,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodyMedium,
-                                      ),
-                                      if (item.createdAt != null) ...[
-                                        const SizedBox(height: 10),
-                                        Text(
-                                          formatTanggal(item.createdAt!),
-                                          style: theme.textTheme.bodySmall,
                                         ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          item.body,
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodyMedium,
+                                        ),
+                                        if (item.createdAt != null) ...[
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            formatTanggal(item.createdAt!),
+                                            style: theme.textTheme.bodySmall,
+                                          ),
+                                        ],
                                       ],
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -347,4 +390,52 @@ bool _isToday(DateTime? date) {
   return local.year == now.year &&
       local.month == now.month &&
       local.day == now.day;
+}
+
+/// Notifikasi belum dibaca bisa digeser ke kiri atau kanan untuk menandainya
+/// dibaca. Notifikasi yang sudah dibaca tidak bisa digeser (tidak ada hapus).
+class _SwipeToRead extends StatelessWidget {
+  const _SwipeToRead({
+    required this.item,
+    required this.enabled,
+    required this.onRead,
+    required this.child,
+  });
+
+  final CustomerNotification item;
+  final bool enabled;
+  final Future<bool> Function() onRead;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    SwipeActionBackground background({bool end = false}) =>
+        SwipeActionBackground(
+          icon: AppIcons.done_all,
+          label: 'Tandai dibaca',
+          color: colors.primary,
+          foreground: colors.onPrimary,
+          alignEnd: end,
+        );
+    return Semantics(
+      customSemanticsActions: enabled
+          ? {const CustomSemanticsAction(label: 'Tandai dibaca'): onRead}
+          : null,
+      child: Dismissible(
+        key: ValueKey('notification-swipe-${item.id}'),
+        direction: enabled
+            ? DismissDirection.horizontal
+            : DismissDirection.none,
+        dismissThresholds: const {
+          DismissDirection.startToEnd: .3,
+          DismissDirection.endToStart: .3,
+        },
+        confirmDismiss: (_) => onRead(),
+        background: background(),
+        secondaryBackground: background(end: true),
+        child: child,
+      ),
+    );
+  }
 }

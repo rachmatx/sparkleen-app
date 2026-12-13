@@ -15,35 +15,52 @@ void main() {
       overrides: [transaksiRepositoryProvider.overrideWithValue(repository)],
     );
 
-    final state = await container.read(pesananControllerProvider.future);
+    final state = await container.read(
+      pesananControllerProvider(PesananScope.aktif).future,
+    );
 
     expect(repository.calls, [(status: 'aktif', page: 1)]);
     expect(state.items.map((item) => item.id), [1]);
     expect(state.scope, PesananScope.aktif);
   });
 
-  test('ganti scope memuat ulang dari halaman pertama', () async {
-    final repository = FakeTransaksiRepository(
-      results: {
-        'aktif:1': [testTransaksi(1)],
-        'selesai:1': [testTransaksi(2, status: 'selesai', label: 'Selesai')],
-      },
-    );
-    final container = ProviderContainer.test(
-      overrides: [transaksiRepositoryProvider.overrideWithValue(repository)],
-    );
-    await container.read(pesananControllerProvider.future);
+  test(
+    'tiap segmen punya daftar sendiri sehingga bisa digeser berdampingan',
+    () async {
+      final repository = FakeTransaksiRepository(
+        results: {
+          'aktif:1': [testTransaksi(1)],
+          'selesai:1': [testTransaksi(2, status: 'selesai', label: 'Selesai')],
+        },
+      );
+      final container = ProviderContainer.test(
+        overrides: [transaksiRepositoryProvider.overrideWithValue(repository)],
+      );
+      final aktif = await container.read(
+        pesananControllerProvider(PesananScope.aktif).future,
+      );
+      final selesai = await container.read(
+        pesananControllerProvider(PesananScope.selesai).future,
+      );
 
-    await container
-        .read(pesananControllerProvider.notifier)
-        .load(PesananScope.selesai);
-
-    final state = container.read(pesananControllerProvider).value!;
-    expect(repository.calls.last, (status: 'selesai', page: 1));
-    expect(state.scope, PesananScope.selesai);
-    expect(state.page, 1);
-    expect(state.items.map((item) => item.id), [2]);
-  });
+      expect(repository.calls, [
+        (status: 'aktif', page: 1),
+        (status: 'selesai', page: 1),
+      ]);
+      expect(aktif.items.map((item) => item.id), [1]);
+      expect(selesai.scope, PesananScope.selesai);
+      expect(selesai.items.map((item) => item.id), [2]);
+      // Segmen aktif tidak tertimpa oleh segmen selesai.
+      expect(
+        container
+            .read(pesananControllerProvider(PesananScope.aktif))
+            .value!
+            .items
+            .map((item) => item.id),
+        [1],
+      );
+    },
+  );
 
   test('loadMore menambah item tanpa duplikat', () async {
     final repository = FakeTransaksiRepository(
@@ -57,11 +74,15 @@ void main() {
     final container = ProviderContainer.test(
       overrides: [transaksiRepositoryProvider.overrideWithValue(repository)],
     );
-    await container.read(pesananControllerProvider.future);
+    await container.read(pesananControllerProvider(PesananScope.aktif).future);
 
-    await container.read(pesananControllerProvider.notifier).loadMore();
+    await container
+        .read(pesananControllerProvider(PesananScope.aktif).notifier)
+        .loadMore();
 
-    final state = container.read(pesananControllerProvider).value!;
+    final state = container
+        .read(pesananControllerProvider(PesananScope.aktif))
+        .value!;
     expect(repository.calls.last, (status: 'aktif', page: 2));
     expect(state.items.map((item) => item.id), [1, 3]);
     expect(state.page, 2);
@@ -77,9 +98,11 @@ void main() {
     final container = ProviderContainer.test(
       overrides: [transaksiRepositoryProvider.overrideWithValue(repository)],
     );
-    await container.read(pesananControllerProvider.future);
+    await container.read(pesananControllerProvider(PesananScope.aktif).future);
 
-    await container.read(pesananControllerProvider.notifier).loadMore();
+    await container
+        .read(pesananControllerProvider(PesananScope.aktif).notifier)
+        .loadMore();
 
     expect(repository.calls, [(status: 'aktif', page: 1)]);
   });
@@ -95,14 +118,16 @@ void main() {
     final container = ProviderContainer.test(
       overrides: [transaksiRepositoryProvider.overrideWithValue(repository)],
     );
-    await container.read(pesananControllerProvider.future);
-    final controller = container.read(pesananControllerProvider.notifier);
-    await controller.load(PesananScope.semua);
+    const semua = PesananScope.semua;
+    await container.read(pesananControllerProvider(semua).future);
+    final controller = container.read(
+      pesananControllerProvider(semua).notifier,
+    );
     await controller.loadMore();
 
     await controller.refresh();
 
-    final state = container.read(pesananControllerProvider).value!;
+    final state = container.read(pesananControllerProvider(semua)).value!;
     expect(repository.calls.last, (status: 'semua', page: 1));
     expect(state.scope, PesananScope.semua);
     expect(state.items.map((item) => item.id), [1]);

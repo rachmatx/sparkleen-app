@@ -159,10 +159,10 @@ void main() {
     await launch(tester, c);
     c.read(routerProvider).go('/pesanan');
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
+    await _dragUntilShown(
+      tester,
       find.text('Lihat semua pesanan'),
-      500,
-      maxScrolls: 40,
+      verticalScrollable.first,
     );
     await tester.pumpAndSettle();
     expect(orders.calls, [(status: 'aktif', page: 1)]);
@@ -171,23 +171,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Riwayat pesanan'), findsOneWidget);
     expect(orders.calls.length, 1);
-    await tester.scrollUntilVisible(
+    await _dragUntilShown(
+      tester,
       find.text('Muat 20 berikutnya'),
-      500,
-      maxScrolls: 40,
+      verticalScrollable.first,
     );
     await tester.tap(find.text('Muat 20 berikutnya'));
     await tester.pumpAndSettle();
     expect(orders.calls.last, (status: 'aktif', page: 2));
     expect(orders.perPageCalls, [20, 20]);
-    expect(c.read(pesananControllerProvider).value!.items.length, 40);
+    expect(
+      c.read(pesananControllerProvider(PesananScope.aktif)).value!.items.length,
+      40,
+    );
     expect(tester.takeException(), isNull);
     c.read(routerProvider).pop();
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
+    await _dragUntilShown(
+      tester,
       find.text('Lihat semua pesanan'),
-      500,
-      maxScrolls: 40,
+      verticalScrollable.first,
     );
     expect(find.text('Lihat semua pesanan'), findsOneWidget);
   });
@@ -233,4 +236,27 @@ void main() {
     );
     expect(c.read(themeModeProvider), ThemeMode.system);
   });
+}
+
+/// Scrollable vertikal yang tampil. Shell kini memakai PageView horizontal,
+/// jadi `find.byType(Scrollable)` tidak lagi tunggal.
+final verticalScrollable = find.byWidgetPredicate(
+  (widget) =>
+      widget is Scrollable &&
+      axisDirectionToAxis(widget.axisDirection) == Axis.vertical,
+);
+
+/// Seperti `dragUntilVisible`, tetapi tanpa `Scrollable.ensureVisible` di
+/// akhir: ensureVisible ikut menggeser PageView segmen secara horizontal
+/// (perilaku khusus test, bukan gestur pengguna).
+Future<void> _dragUntilShown(
+  WidgetTester tester,
+  Finder target,
+  Finder scrollable,
+) async {
+  for (var i = 0; i < 40 && target.hitTestable().evaluate().isEmpty; i++) {
+    await tester.drag(scrollable, const Offset(0, -300));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  expect(target.hitTestable(), findsOneWidget);
 }
