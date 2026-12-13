@@ -37,6 +37,36 @@ void main() {
       expect(DeliveryMode.pickupAndDelivery.ratePerKm, 3000);
     });
 
+    test('estimates from the nearest active branch', () {
+      final outlet = OutletInfo.fromJson({
+        'nama': 'Pusat',
+        'latitude': -6.4,
+        'longitude': 106.8,
+        'cabang': [
+          {'nama': 'Pusat', 'latitude': -6.4, 'longitude': 106.8},
+          {'nama': 'Utara', 'latitude': -6.36, 'longitude': 106.8},
+          {'nama': 'Tanpa titik'},
+        ],
+      });
+      expect(outlet.branches.map((b) => b.nama), [
+        'Pusat',
+        'Utara',
+        'Tanpa titik',
+      ]);
+      const home = GeoPoint(-6.37, 106.8);
+      expect(outlet.nearestPoint(home), const GeoPoint(-6.36, 106.8));
+      expect(outlet.nearestPoint(null), const GeoPoint(-6.4, 106.8));
+      // Backends without branches keep using the main outlet.
+      expect(_outlet.nearestPoint(home), const GeoPoint(-6.4025, 106.7942));
+      final fee = DeliveryFee.estimate(
+        mode: DeliveryMode.pickup,
+        outlet: outlet.nearestPoint(home),
+        customer: home,
+      )!;
+      expect(fee.billedKm, 1);
+      expect(fee.amount, 2000);
+    });
+
     test('rounds down to whole km with a 1 km minimum', () {
       expect(DeliveryFee.billedKilometres(0), 1);
       expect(DeliveryFee.billedKilometres(0.4), 1);

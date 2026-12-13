@@ -14,7 +14,6 @@ import 'package:intl/intl.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/delivery/delivery_fee.dart';
-import '../../../core/map/geo_point.dart';
 import '../../../core/providers.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_button.dart';
@@ -153,9 +152,7 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
 
   DeliveryFee? _deliveryFee(OutletInfo? outlet) => DeliveryFee.estimate(
     mode: _mode,
-    outlet: outlet != null && outlet.hasCoordinates
-        ? GeoPoint(outlet.latitude!, outlet.longitude!)
-        : null,
+    outlet: outlet?.nearestPoint(_selectedAddress?.point),
     customer: _selectedAddress?.point,
   );
   Future<void> _submit() async {
