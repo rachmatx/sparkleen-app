@@ -75,7 +75,7 @@ class PaymentController extends AsyncNotifier<PaymentViewState> {
         ref.invalidate(transaksiDetailProvider(id));
         ref.invalidate(notaProvider(id));
         ref.invalidate(pesananControllerProvider);
-        ref.invalidate(pesananAktifProvider);
+        ref.invalidate(statusBerandaProvider);
       }
     } catch (error) {
       if (ref.mounted &&

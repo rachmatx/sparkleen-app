@@ -6,19 +6,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_assets.dart';
+import '../../../core/utils/contact_links.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_artwork.dart';
+import '../../../core/widgets/service_artwork.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/sync/customer_refresh.dart';
 import '../../auth/application/auth_controller.dart';
 import 'widgets/customer_header.dart';
+import '../../jemput/data/pickup_repository.dart';
+import 'widgets/outlet_map_preview.dart';
 import '../../pesanan/data/transaksi_ringkas.dart';
+import '../../pesanan/presentation/widgets/transaksi_card.dart';
 import '../../pesanan/presentation/widgets/order_stages.dart';
 import '../application/home_providers.dart';
 import '../data/layanan.dart';
 import '../data/outlet_info.dart';
+import '../data/status_beranda.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -33,6 +40,31 @@ class HomePage extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Nomor WhatsApp disalin: ${outlet.noWa}')),
     );
+  }
+
+  Uri? _outletMapsUri(OutletInfo outlet) => mapsUri(
+    name: outlet.nama,
+    address: outlet.alamat,
+    latitude: outlet.latitude,
+    longitude: outlet.longitude,
+  );
+
+  Future<void> _openContact(
+    BuildContext context,
+    WidgetRef ref, {
+    required Uri? uri,
+    required String failMessage,
+    String? fallbackCopy,
+  }) async {
+    if (uri == null) return;
+    final opened = await ref.read(externalLinkOpenerProvider)(uri);
+    if (opened || !context.mounted) return;
+    if (fallbackCopy != null && fallbackCopy.trim().isNotEmpty) {
+      await Clipboard.setData(ClipboardData(text: fallbackCopy));
+      if (!context.mounted) return;
+    }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(failMessage)));
   }
 
   @override
@@ -52,7 +84,12 @@ class HomePage extends ConsumerWidget {
             onRefresh: () => _refresh(ref),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                MediaQuery.paddingOf(context).bottom + 24,
+              ),
               children: [
                 const CustomerHeader(),
                 if (ref.watch(customerRefreshProvider).failed)
@@ -116,7 +153,7 @@ class HomePage extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Pesanan aktif',
+                        'Status pesanan',
                         style: theme.textTheme.titleMedium,
                       ),
                     ),
@@ -126,12 +163,12 @@ class HomePage extends ConsumerWidget {
                     ),
                   ],
                 ),
-                AsyncValueView<TransaksiRingkas?>(
-                  value: ref.watch(pesananAktifProvider),
+                AsyncValueView<StatusBeranda>(
+                  value: ref.watch(statusBerandaProvider),
                   loadingBuilder: (context) =>
                       const LoadingList(itemCount: 1, itemHeight: 210),
-                  onRetry: () => ref.invalidate(pesananAktifProvider),
-                  isEmpty: (transaksi) => transaksi == null,
+                  onRetry: () => ref.invalidate(statusBerandaProvider),
+                  isEmpty: (status) => status.isEmpty,
                   emptyBuilder: (context) => EmptyState(
                     message: 'Belum ada pesanan aktif.',
                     icon: AppIcons.local_laundry_service_outlined,
@@ -139,10 +176,7 @@ class HomePage extends ConsumerWidget {
                     actionLabel: 'Lihat riwayat',
                     onAction: () => context.go('/pesanan'),
                   ),
-                  builder: (context, transaksi) => _ActiveOrderCard(
-                    transaksi: transaksi!,
-                    onTap: () => context.push('/pesanan/${transaksi.id}'),
-                  ),
+                  builder: (context, status) => _StatusHub(status: status),
                 ),
                 const SizedBox(height: 14),
                 Text('Layanan', style: theme.textTheme.titleMedium),
@@ -191,7 +225,7 @@ class HomePage extends ConsumerWidget {
                       const LoadingList(itemCount: 1, itemHeight: 84),
                   builder: (context, outlet) => AppCard(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,12 +266,79 @@ class HomePage extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        if (outlet.noWa.trim().isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          TextButton.icon(
-                            onPressed: () => _copyWhatsapp(context, outlet),
-                            icon: const Icon(AppIcons.copy_outlined, size: 18),
-                            label: const Text('Salin nomor WhatsApp outlet'),
+                        if (outlet.hasCoordinates) ...[
+                          const SizedBox(height: 14),
+                          OutletMapPreview(
+                            outlet: outlet,
+                            onOpen: () => _openContact(
+                              context,
+                              ref,
+                              uri: _outletMapsUri(outlet),
+                              fallbackCopy: outlet.alamat,
+                              failMessage: 'Peta belum bisa dibuka. Alamat outlet disalin.',
+                            ),
+                          ),
+                        ],
+                        if (whatsappUri(outlet.noWa) != null ||
+                            _outletMapsUri(outlet) != null) ...[
+                          const SizedBox(height: 14),
+                          if (whatsappUri(outlet.noWa) != null)
+                            FilledButton.tonalIcon(
+                              onPressed: () => _openContact(
+                                context,
+                                ref,
+                                uri: whatsappUri(outlet.noWa),
+                                fallbackCopy: outlet.noWa,
+                                failMessage:
+                                    'WhatsApp belum bisa dibuka. Nomor ${outlet.noWa} disalin.',
+                              ),
+                              onLongPress: () => _copyWhatsapp(context, outlet),
+                              icon: const Icon(
+                                AppIcons.whatsapp_logo,
+                                size: 18,
+                              ),
+                              label: const Text('Chat WhatsApp'),
+                            ),
+                          if (whatsappUri(outlet.noWa) != null)
+                            const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              if (phoneUri(outlet.noWa) != null)
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _openContact(
+                                      context,
+                                      ref,
+                                      uri: phoneUri(outlet.noWa),
+                                      fallbackCopy: outlet.noWa,
+                                      failMessage:
+                                          'Aplikasi telepon belum bisa dibuka. Nomor ${outlet.noWa} disalin.',
+                                    ),
+                                    icon: const Icon(AppIcons.phone, size: 18),
+                                    label: const Text('Telepon'),
+                                  ),
+                                ),
+                              if (phoneUri(outlet.noWa) != null &&
+                                  _outletMapsUri(outlet) != null)
+                                const SizedBox(width: 8),
+                              if (_outletMapsUri(outlet) != null)
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _openContact(
+                                      context,
+                                      ref,
+                                      uri: _outletMapsUri(outlet),
+                                      fallbackCopy: outlet.alamat,
+                                      failMessage: 'Peta belum bisa dibuka. Alamat outlet disalin.',
+                                    ),
+                                    icon: const Icon(
+                                      AppIcons.map_trifold,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Buka peta'),
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ],
@@ -277,6 +378,104 @@ class _WelcomeHeader extends StatelessWidget {
   }
 }
 
+/// Semua yang sedang berjalan, diurutkan dari yang paling butuh perhatian:
+/// penjemputan aktif, cucian siap diambil, lalu pesanan yang masih diproses.
+class _StatusHub extends StatelessWidget {
+  const _StatusHub({required this.status});
+  final StatusBeranda status;
+
+  static const _maxPesanan = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final pesanan = status.pesanan;
+    final shown = pesanan.take(_maxPesanan).toList();
+    final hidden = pesanan.length - shown.length;
+    final pickup = status.penjemputan;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (pickup != null)
+          _PickupStatusCard(
+            request: pickup,
+            onTap: () => context.push('/jemput'),
+          ),
+        for (final (index, transaksi) in shown.indexed) ...[
+          if (index > 0 || pickup != null) const SizedBox(height: 12),
+          if (index == 0)
+            _ActiveOrderCard(
+              transaksi: transaksi,
+              onTap: () => context.push('/pesanan/${transaksi.id}'),
+            )
+          else
+            TransaksiCard(
+              transaksi: transaksi,
+              onTap: () => context.push('/pesanan/${transaksi.id}'),
+            ),
+        ],
+        if (hidden > 0)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const Key('status-lihat-semua'),
+              onPressed: () => context.go('/pesanan'),
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(AppIcons.chevron_right_rounded, size: 18),
+              label: Text('Lihat $hidden pesanan lainnya'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PickupStatusCard extends StatelessWidget {
+  const _PickupStatusCard({required this.request, required this.onTap});
+  final PickupRequest request;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return AppCard(
+      key: const Key('home-pickup-status'),
+      onTap: onTap,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Icon(
+            AppIcons.calendar_today_outlined,
+            color: colors.primary,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                StatusChip(status: request.status, label: request.statusLabel),
+                const SizedBox(height: 4),
+                Text(
+                  'Penjemputan ${request.service}'.trim(),
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${formatTanggalSingkat(request.scheduledAt)} · ${request.slotLabel}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(AppIcons.chevron_right_rounded, size: 20, color: colors.primary),
+        ],
+      ),
+    );
+  }
+}
+
 class _ActiveOrderCard extends StatelessWidget {
   const _ActiveOrderCard({required this.transaksi, required this.onTap});
   final TransaksiRingkas transaksi;
@@ -305,10 +504,15 @@ class _ActiveOrderCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text('Estimasi selesai', style: theme.textTheme.bodySmall),
+          Text(
+            transaksi.isSiapDiambil ? 'Cucian sudah siap' : 'Estimasi selesai',
+            style: theme.textTheme.bodySmall,
+          ),
           const SizedBox(height: 4),
           Text(
-            transaksi.tglEstimasi == null
+            transaksi.isSiapDiambil
+                ? 'Ambil di outlet'
+                : transaksi.tglEstimasi == null
                 ? 'Menunggu estimasi'
                 : formatEstimasi(transaksi.tglEstimasi!),
             style: theme.textTheme.titleLarge,
@@ -364,26 +568,25 @@ class _ServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final asset = AppAssets.serviceArtwork(
-      name: layanan.nama,
-      assetKey: layanan.assetKey,
-    );
     return AppCard(
       padding: const EdgeInsets.all(12),
       onTap: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        builder: (context) => SafeArea(
+        builder: (sheetContext) => SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (asset != null) ...[
-                  IllustrationPanel(asset: asset, width: 100, height: 86),
-                  const SizedBox(height: 16),
-                ],
+                ServiceArtwork(
+                  name: layanan.nama,
+                  assetKey: layanan.assetKey,
+                  width: 100,
+                  height: 86,
+                ),
+                const SizedBox(height: 16),
                 Text(layanan.nama, style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 Text(
@@ -396,10 +599,20 @@ class _ServiceCard extends StatelessWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 20),
+                AppButton(
+                  key: const Key('service-pickup'),
+                  label: 'Jemput dengan layanan ini',
+                  icon: AppIcons.local_shipping_outlined,
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    context.push('/jemput/baru?layanan=${layanan.id}');
+                  },
+                ),
+                const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Navigator.pop(sheetContext),
                     child: const Text('Tutup'),
                   ),
                 ),
@@ -411,19 +624,15 @@ class _ServiceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (asset != null)
-            IllustrationPanel(
-              asset: asset,
+          Padding(
+            padding: const EdgeInsets.all(3),
+            child: ServiceArtwork(
+              name: layanan.nama,
+              assetKey: layanan.assetKey,
               width: double.infinity,
-              height: 84,
-              padding: const EdgeInsets.all(3),
-            )
-          else
-            Icon(
-              AppIcons.local_laundry_service_outlined,
-              size: 36,
-              color: theme.colorScheme.primary,
+              height: 78,
             ),
+          ),
           const SizedBox(height: 4),
           Text(layanan.nama, style: theme.textTheme.titleSmall),
           const SizedBox(height: 6),

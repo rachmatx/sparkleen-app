@@ -1,9 +1,12 @@
 import '../../../core/theme/app_icons.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/map/geo_point.dart';
+import '../../../core/map/map_tiles.dart';
 import '../../../core/providers.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -11,6 +14,8 @@ import '../../../core/widgets/async_value_view.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/address_controller.dart';
 import '../data/address_repository.dart';
+import '../data/landmark_location.dart';
+import 'location_picker_page.dart';
 
 class AddressPage extends ConsumerStatefulWidget {
   const AddressPage({super.key, this.select = false});
@@ -211,6 +216,8 @@ class _AddressPageState extends ConsumerState<AddressPage> {
                                   style: theme.textTheme.bodySmall,
                                 ),
                               ],
+                              const SizedBox(height: 6),
+                              _PinStatus(pinned: a.point != null),
                             ],
                           ),
                         ),
@@ -259,6 +266,7 @@ class _AddressEditPageState extends ConsumerState<AddressEditPage> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _label, _address, _landmark;
   late bool _primary;
+  GeoPoint? _point;
   bool _saving = false;
   String? _error;
   @override
@@ -268,6 +276,19 @@ class _AddressEditPageState extends ConsumerState<AddressEditPage> {
     _address = TextEditingController(text: widget.initial?.address ?? '');
     _landmark = TextEditingController(text: widget.initial?.landmark ?? '');
     _primary = widget.initial?.isDefault ?? false;
+    _point = widget.initial?.point;
+  }
+
+  Future<void> _pickLocation() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await Navigator.of(context).push<GeoPoint>(
+      MaterialPageRoute(builder: (_) => LocationPickerPage(initial: _point)),
+    );
+    if (picked != null && mounted) {
+      setState(() => _point = picked);
+      // Re-check the landmark: a pin leaves less room for text.
+      _form.currentState?.validate();
+    }
   }
 
   @override
@@ -295,6 +316,7 @@ class _AddressEditPageState extends ConsumerState<AddressEditPage> {
             address: _address.text.trim(),
             landmark: _landmark.text.trim(),
             isDefault: _primary,
+            point: _point,
           );
       if (!mounted || revision != ref.read(customerSessionRevisionProvider)) {
         return;
@@ -329,82 +351,244 @@ class _AddressEditPageState extends ConsumerState<AddressEditPage> {
         top: false,
         child: Form(
           key: _form,
-          child: ListView(
+          // Not lazy: every field must exist for Form.validate().
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
-            children: [
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppTextFormField(
-                      controller: _label,
-                      enabled: !_saving,
-                      maxLength: 40,
-                      decoration: const InputDecoration(
-                        labelText: 'Label',
-                        hintText: 'Rumah, kos, atau kantor',
-                        counterText: '',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppTextFormField(
+                        controller: _label,
+                        enabled: !_saving,
+                        maxLength: 40,
+                        decoration: const InputDecoration(
+                          labelText: 'Label',
+                          hintText: 'Rumah, kos, atau kantor',
+                          counterText: '',
+                        ),
+                        validator: (v) => (v ?? '').trim().isEmpty
+                            ? 'Isi label alamat.'
+                            : null,
                       ),
-                      validator: (v) =>
-                          (v ?? '').trim().isEmpty ? 'Isi label alamat.' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    AppTextFormField(
-                      controller: _address,
-                      enabled: !_saving,
-                      minLines: 3,
-                      maxLines: 5,
-                      maxLength: 1000,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: 'Alamat lengkap',
-                        hintText: 'Jalan, nomor rumah, RT/RW, dan kecamatan',
-                        counterText: '',
+                      const SizedBox(height: 16),
+                      AppTextFormField(
+                        controller: _address,
+                        enabled: !_saving,
+                        minLines: 3,
+                        maxLines: 5,
+                        maxLength: 1000,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(
+                          labelText: 'Alamat lengkap',
+                          hintText: 'Jalan, nomor rumah, RT/RW, dan kecamatan',
+                          counterText: '',
+                        ),
+                        validator: (v) => (v ?? '').trim().length < 10
+                            ? 'Alamat minimal 10 karakter.'
+                            : null,
                       ),
-                      validator: (v) => (v ?? '').trim().length < 10
-                          ? 'Alamat minimal 10 karakter.'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    AppTextFormField(
-                      controller: _landmark,
-                      enabled: !_saving,
-                      maxLength: 255,
-                      minLines: 1,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Patokan (opsional)',
-                        hintText: 'Contoh: pagar biru, sebelah minimarket',
-                        counterText: '',
+                      const SizedBox(height: 16),
+                      AppTextFormField(
+                        controller: _landmark,
+                        enabled: !_saving,
+                        maxLength: 255,
+                        minLines: 1,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Patokan (opsional)',
+                          hintText: 'Contoh: pagar biru, sebelah minimarket',
+                          counterText: '',
+                        ),
+                        validator: (v) {
+                          final max = LandmarkLocation.maxTextLength(
+                            withPin: _point != null,
+                          );
+                          return (v ?? '').trim().length > max
+                              ? 'Patokan maksimal $max karakter.'
+                              : null;
+                        },
                       ),
-                    ),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Alamat utama'),
-                      value: _primary,
-                      onChanged: _saving || widget.initial?.isDefault == true
-                          ? null
-                          : (v) => setState(() => _primary = v),
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      _LocationField(
+                        point: _point,
+                        enabled: !_saving,
+                        onPick: _pickLocation,
+                        onClear: () => setState(() => _point = null),
+                      ),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Alamat utama'),
+                        value: _primary,
+                        onChanged: _saving || widget.initial?.isDefault == true
+                            ? null
+                            : (v) => setState(() => _primary = v),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              if (_error != null) ...[
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                const SizedBox(height: 20),
+                if (_error != null) ...[
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Menyimpan…' : 'Simpan alamat'),
                 ),
-                const SizedBox(height: 12),
               ],
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Menyimpan…' : 'Simpan alamat'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     ),
   );
+}
+
+class _PinStatus extends StatelessWidget {
+  const _PinStatus({required this.pinned});
+  final bool pinned;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = pinned
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
+    return Row(
+      children: [
+        Icon(
+          pinned ? AppIcons.map_trifold : AppIcons.map_pin_plus,
+          size: 16,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            pinned ? 'Titik peta tersimpan' : 'Belum ada titik peta',
+            style: theme.textTheme.labelMedium?.copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LocationField extends StatelessWidget {
+  const _LocationField({
+    required this.point,
+    required this.enabled,
+    required this.onPick,
+    required this.onClear,
+  });
+  final GeoPoint? point;
+  final bool enabled;
+  final VoidCallback onPick, onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = point;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Titik lokasi (opsional)', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          'Tandai rumahmu di peta agar kurir lebih mudah menemukannya '
+          'saat menjemput dan mengantar cucian.',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
+        if (p == null)
+          OutlinedButton.icon(
+            key: const Key('pick-location'),
+            onPressed: enabled ? onPick : null,
+            icon: const Icon(AppIcons.map_pin_plus, size: 20),
+            label: const Text('Tandai di peta'),
+          )
+        else ...[
+          Semantics(
+            button: true,
+            label: 'Ubah titik lokasi',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                height: 150,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: FlutterMap(
+                          key: ValueKey(p),
+                          options: MapOptions(
+                            initialCenter: p.latLng,
+                            initialZoom: 17,
+                            interactionOptions: const InteractionOptions(
+                              flags: InteractiveFlag.none,
+                            ),
+                          ),
+                          children: const [AppMapTiles()],
+                        ),
+                      ),
+                    ),
+                    const IgnorePointer(
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: 32),
+                          child: AppMapPin(size: 36),
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(onTap: enabled ? onPick : null),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(
+                AppIcons.check_circle_rounded,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Titik tersimpan · ${p.coordinates}',
+                  key: const Key('pinned-coordinates'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              TextButton(
+                key: const Key('change-location'),
+                onPressed: enabled ? onPick : null,
+                child: const Text('Ubah'),
+              ),
+              IconButton(
+                key: const Key('clear-location'),
+                tooltip: 'Hapus titik',
+                onPressed: enabled ? onClear : null,
+                icon: const Icon(AppIcons.close, size: 20),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
 }
