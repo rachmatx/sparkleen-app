@@ -1,9 +1,10 @@
-Build terbaru dari `main` (termasuk ongkir antar jemput per km dari PR #9 dan tombol "Bayar di Smart Pay" lewat deep link `smartpay://`).
+# APK Sparkleen + Smart Pay (13 Des 2026)
 
-**Instalasi:** unduh `Sparkleen-0.0.9-preview-arm64.apk`. Pasang juga Smart Pay terbaru (release v1.0.0-deeplink di repo smart-pay) supaya pembayaran bisa langsung membuka Smart Pay.
+Dibangun dari `main` sparkleen-app (dbbdd03, termasuk ongkir per km PR #9) dan `main` smart-pay (2a3df8f, deep link `smartpay://pay`).
 
-Catatan: APK ditandatangani dengan debug key (belum ada release key). Sertifikatnya berbeda dari preview sebelumnya, jadi kalau Android menolak update, hapus Sparkleen Preview lama lalu instal ulang (catat dulu alamat server yang dipakai, karena sesi & pengaturan lokal ikut terhapus).
+| File | Isi |
+| --- | --- |
+| Sparkleen-0.0.9-preview-arm64.apk | Sparkleen, flavor preview, APP_PREVIEW=true (server diatur dari aplikasi) |
+| SmartPay-1.0.0-arm64.apk | Smart Pay dengan deep link dari Sparkleen |
 
-Flavor preview, APP_PREVIEW=true (server bisa diatur dari aplikasi), ARM64, versionName 0.0.9.
-
-SHA256: f6461ebbc5de09a8be84e25a3c412fabcc24c8c9cc03f1a1014543623b8c7c13
+Pasang keduanya. Keduanya ditandatangani debug key (belum ada release key), sertifikat beda dari preview lama: kalau update ditolak, hapus versi lama lalu instal ulang. Hash ada di SHA256SUMS.txt.
