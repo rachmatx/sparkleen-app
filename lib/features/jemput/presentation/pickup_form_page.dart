@@ -148,6 +148,7 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
         return;
       }
       ref.invalidate(pickupControllerProvider);
+      ref.invalidate(statusBerandaProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
