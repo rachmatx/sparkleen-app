@@ -37,7 +37,18 @@ Uri? phoneUri(String raw) {
   return phone == null ? null : Uri(scheme: 'tel', path: '+$phone');
 }
 
-Uri? mapsUri({required String name, required String address}) {
+Uri? mapsUri({
+  required String name,
+  required String address,
+  double? latitude,
+  double? longitude,
+}) {
+  if (latitude != null && longitude != null) {
+    return Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': '$latitude,$longitude',
+    });
+  }
   final query = [name, address].where((part) => part.trim().isNotEmpty);
   if (address.trim().isEmpty) return null;
   return Uri.https('www.google.com', '/maps/search/', {

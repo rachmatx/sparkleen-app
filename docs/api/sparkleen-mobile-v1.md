@@ -214,12 +214,16 @@ Hanya layanan dengan `is_aktif = 1`, diurutkan berdasarkan nama.
     "no_wa": "6281234567890",
     "alamat": "Jl. Contoh No. 1",
     "jam_buka": "08:00",
-    "jam_tutup": "21:00"
+    "jam_tutup": "21:00",
+    "latitude": -6.4025,
+    "longitude": 106.7942
   }
 }
 ```
 
-Nilai diambil dari `Config\Outlet`, dapat dioverride lewat `.env` (`outlet.nama`, `outlet.noWa`, `outlet.alamat`, `outlet.jamBuka`, `outlet.jamTutup`).
+Nilai diambil dari `Config\Outlet`, dapat dioverride lewat `.env` (`outlet.nama`, `outlet.noWa`, `outlet.alamat`, `outlet.jamBuka`, `outlet.jamTutup`, `outlet.latitude`, `outlet.longitude`).
+
+`latitude` dan `longitude` opsional (angka atau string angka, WGS84). Jika kosong, tidak valid, atau `0,0`, aplikasi tidak menampilkan pratinjau peta dan tombol "Buka peta" mencari berdasarkan alamat. Tile peta memakai OpenStreetMap secara default; untuk produksi set `--dart-define=MAP_TILE_URL=...` (dan `MAP_ATTRIBUTION`) ke penyedia tile seperti MapTiler atau Stadia.
 
 ### GET /transaksi
 

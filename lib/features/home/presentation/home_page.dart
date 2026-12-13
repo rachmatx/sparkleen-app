@@ -15,6 +15,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../../core/sync/customer_refresh.dart';
 import '../../auth/application/auth_controller.dart';
 import 'widgets/customer_header.dart';
+import 'widgets/outlet_map_preview.dart';
 import '../../pesanan/data/transaksi_ringkas.dart';
 import '../../pesanan/presentation/widgets/order_stages.dart';
 import '../application/home_providers.dart';
@@ -35,6 +36,13 @@ class HomePage extends ConsumerWidget {
       SnackBar(content: Text('Nomor WhatsApp disalin: ${outlet.noWa}')),
     );
   }
+
+  Uri? _outletMapsUri(OutletInfo outlet) => mapsUri(
+    name: outlet.nama,
+    address: outlet.alamat,
+    latitude: outlet.latitude,
+    longitude: outlet.longitude,
+  );
 
   Future<void> _openContact(
     BuildContext context,
@@ -251,8 +259,21 @@ class HomePage extends ConsumerWidget {
                             ),
                           ],
                         ),
+                        if (outlet.hasCoordinates) ...[
+                          const SizedBox(height: 14),
+                          OutletMapPreview(
+                            outlet: outlet,
+                            onOpen: () => _openContact(
+                              context,
+                              ref,
+                              uri: _outletMapsUri(outlet),
+                              fallbackCopy: outlet.alamat,
+                              failMessage: 'Peta belum bisa dibuka. Alamat outlet disalin.',
+                            ),
+                          ),
+                        ],
                         if (whatsappUri(outlet.noWa) != null ||
-                            outlet.alamat.trim().isNotEmpty) ...[
+                            _outletMapsUri(outlet) != null) ...[
                           const SizedBox(height: 14),
                           if (whatsappUri(outlet.noWa) != null)
                             FilledButton.tonalIcon(
@@ -291,18 +312,15 @@ class HomePage extends ConsumerWidget {
                                   ),
                                 ),
                               if (phoneUri(outlet.noWa) != null &&
-                                  outlet.alamat.trim().isNotEmpty)
+                                  _outletMapsUri(outlet) != null)
                                 const SizedBox(width: 8),
-                              if (outlet.alamat.trim().isNotEmpty)
+                              if (_outletMapsUri(outlet) != null)
                                 Expanded(
                                   child: OutlinedButton.icon(
                                     onPressed: () => _openContact(
                                       context,
                                       ref,
-                                      uri: mapsUri(
-                                        name: outlet.nama,
-                                        address: outlet.alamat,
-                                      ),
+                                      uri: _outletMapsUri(outlet),
                                       fallbackCopy: outlet.alamat,
                                       failMessage: 'Peta belum bisa dibuka. Alamat outlet disalin.',
                                     ),
