@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_assets.dart';
+import '../../../core/utils/contact_links.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_artwork.dart';
 import '../../../core/widgets/app_card.dart';
@@ -33,6 +34,24 @@ class HomePage extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Nomor WhatsApp disalin: ${outlet.noWa}')),
     );
+  }
+
+  Future<void> _openContact(
+    BuildContext context,
+    WidgetRef ref, {
+    required Uri? uri,
+    required String failMessage,
+    String? fallbackCopy,
+  }) async {
+    if (uri == null) return;
+    final opened = await ref.read(externalLinkOpenerProvider)(uri);
+    if (opened || !context.mounted) return;
+    if (fallbackCopy != null && fallbackCopy.trim().isNotEmpty) {
+      await Clipboard.setData(ClipboardData(text: fallbackCopy));
+      if (!context.mounted) return;
+    }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(failMessage)));
   }
 
   @override
@@ -191,7 +210,7 @@ class HomePage extends ConsumerWidget {
                       const LoadingList(itemCount: 1, itemHeight: 84),
                   builder: (context, outlet) => AppCard(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,12 +251,69 @@ class HomePage extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        if (outlet.noWa.trim().isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          TextButton.icon(
-                            onPressed: () => _copyWhatsapp(context, outlet),
-                            icon: const Icon(AppIcons.copy_outlined, size: 18),
-                            label: const Text('Salin nomor WhatsApp outlet'),
+                        if (whatsappUri(outlet.noWa) != null ||
+                            outlet.alamat.trim().isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          if (whatsappUri(outlet.noWa) != null)
+                            FilledButton.tonalIcon(
+                              onPressed: () => _openContact(
+                                context,
+                                ref,
+                                uri: whatsappUri(outlet.noWa),
+                                fallbackCopy: outlet.noWa,
+                                failMessage:
+                                    'WhatsApp belum bisa dibuka. Nomor ${outlet.noWa} disalin.',
+                              ),
+                              onLongPress: () => _copyWhatsapp(context, outlet),
+                              icon: const Icon(
+                                AppIcons.whatsapp_logo,
+                                size: 18,
+                              ),
+                              label: const Text('Chat WhatsApp'),
+                            ),
+                          if (whatsappUri(outlet.noWa) != null)
+                            const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              if (phoneUri(outlet.noWa) != null)
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _openContact(
+                                      context,
+                                      ref,
+                                      uri: phoneUri(outlet.noWa),
+                                      fallbackCopy: outlet.noWa,
+                                      failMessage:
+                                          'Aplikasi telepon belum bisa dibuka. Nomor ${outlet.noWa} disalin.',
+                                    ),
+                                    icon: const Icon(AppIcons.phone, size: 18),
+                                    label: const Text('Telepon'),
+                                  ),
+                                ),
+                              if (phoneUri(outlet.noWa) != null &&
+                                  outlet.alamat.trim().isNotEmpty)
+                                const SizedBox(width: 8),
+                              if (outlet.alamat.trim().isNotEmpty)
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _openContact(
+                                      context,
+                                      ref,
+                                      uri: mapsUri(
+                                        name: outlet.nama,
+                                        address: outlet.alamat,
+                                      ),
+                                      fallbackCopy: outlet.alamat,
+                                      failMessage: 'Peta belum bisa dibuka. Alamat outlet disalin.',
+                                    ),
+                                    icon: const Icon(
+                                      AppIcons.map_trifold,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Buka peta'),
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ],

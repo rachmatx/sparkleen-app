@@ -172,4 +172,8 @@ abstract final class AppIcons {
   );
   static const more_horiz = IconData(0xe1fe, fontFamily: 'SparkleenIcons');
   static const chevron_down = IconData(0xe136, fontFamily: 'SparkleenIcons');
+  static const whatsapp_logo = IconData(0xe5d0, fontFamily: 'SparkleenIcons');
+  static const phone = IconData(0xe3b8, fontFamily: 'SparkleenIcons');
+  static const map_trifold = IconData(0xe31a, fontFamily: 'SparkleenIcons');
+  static const x_circle = IconData(0xe4f8, fontFamily: 'SparkleenIcons');
 }

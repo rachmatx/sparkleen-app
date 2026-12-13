@@ -30,15 +30,22 @@ class _PickupPageState extends ConsumerState<PickupPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Batalkan penjemputan?'),
-        content: const Text(
-          'Permintaan ini akan ditutup. Kamu bisa mengajukan jadwal baru setelahnya.',
+        content: Text(
+          'Penjemputan ${item.service} pada '
+          '${formatTanggalSingkat(item.scheduledAt)} · ${item.slotLabel} '
+          'akan dibatalkan dan kurir tidak akan datang. '
+          'Kamu bisa mengajukan jadwal baru setelahnya.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Kembali'),
+            child: const Text('Tetap jemput'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Ya, batalkan'),
           ),
@@ -354,20 +361,6 @@ class _PickupCard extends StatelessWidget {
                 child: StatusChip(status: item.status, label: item.statusLabel),
               ),
               Text('#${item.id}', style: theme.textTheme.bodySmall),
-              if (item.canCancel)
-                IconButton(
-                  tooltip: busy ? 'Membatalkan…' : 'Batalkan permintaan',
-                  style: IconButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
-                  ),
-                  onPressed: busy ? null : onCancel,
-                  icon: busy
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(AppIcons.delete_outline, size: 20),
-                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -441,6 +434,25 @@ class _PickupCard extends StatelessWidget {
                 label: const Text('Lihat pesanan & biaya akhir'),
               ),
             ),
+          if (item.canCancel) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.colorScheme.error,
+                side: BorderSide(
+                  color: theme.colorScheme.error.withValues(alpha: 0.5),
+                ),
+              ),
+              onPressed: busy ? null : onCancel,
+              icon: busy
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(AppIcons.x_circle, size: 18),
+              label: Text(busy ? 'Membatalkan…' : 'Batalkan penjemputan'),
+            ),
+          ],
         ],
       ),
     );
