@@ -23,7 +23,10 @@ import '../../home/data/layanan.dart';
 import '../application/pickup_controller.dart';
 
 class PickupFormPage extends ConsumerStatefulWidget {
-  const PickupFormPage({super.key});
+  const PickupFormPage({super.key, this.initialServiceId});
+
+  /// Layanan yang langsung terpilih, mis. saat dibuka dari kartu layanan.
+  final int? initialServiceId;
   @override
   ConsumerState<PickupFormPage> createState() => _PickupFormPageState();
 }
@@ -36,7 +39,7 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
   CustomerAddress? _selectedAddress;
   bool _loadingAddress = true;
   String? _addressError;
-  int? _serviceId;
+  late int? _serviceId = widget.initialServiceId;
   DateTime _date = jakartaCalendarDate(daysAfter: 1);
   String _slot = 'siang';
   bool _busy = false;
@@ -476,6 +479,15 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
                                             : null),
                                   ),
                             ),
+                            if (chosen != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  '${formatRupiah(chosen.hargaPerKg)} per kg · Estimasi ${chosen.estimasiHari} hari',
+                                  key: const Key('pickup-service-price'),
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ),
                             const SizedBox(height: 14),
                             AppTextFormField(
                               key: const Key('pickup-weight'),
