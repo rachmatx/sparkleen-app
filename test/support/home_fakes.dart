@@ -2,6 +2,8 @@ import 'package:sparkleen_mobile/core/api/api_exception.dart';
 import 'package:sparkleen_mobile/features/home/data/home_repository.dart';
 import 'package:sparkleen_mobile/features/home/data/layanan.dart';
 import 'package:sparkleen_mobile/features/home/data/outlet_info.dart';
+import 'package:sparkleen_mobile/features/home/data/status_beranda.dart';
+import 'package:sparkleen_mobile/features/jemput/data/pickup_repository.dart';
 import 'package:sparkleen_mobile/features/pesanan/data/transaksi_ringkas.dart';
 
 const testOutlet = OutletInfo(
@@ -31,6 +33,10 @@ class FakeHomeRepository implements HomeRepository {
   List<Layanan> layananResult = const [];
   OutletInfo outletResult = testOutlet;
   TransaksiRingkas? pesananAktifResult;
+  List<TransaksiRingkas> lainnyaAktifResult = const [];
+  List<TransaksiRingkas> siapDiambilResult = const [];
+  PickupRequest? penjemputanResult;
+  int statusCalls = 0;
 
   ApiException? layananError;
   ApiException? outletError;
@@ -51,9 +57,14 @@ class FakeHomeRepository implements HomeRepository {
   }
 
   @override
-  Future<TransaksiRingkas?> pesananAktif() async {
+  Future<StatusBeranda> statusBeranda() async {
+    statusCalls++;
     final error = pesananError;
     if (error != null) throw error;
-    return pesananAktifResult;
+    return StatusBeranda(
+      penjemputan: penjemputanResult,
+      siapDiambil: siapDiambilResult,
+      aktif: [?pesananAktifResult, ...lainnyaAktifResult],
+    );
   }
 }

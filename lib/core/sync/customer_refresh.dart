@@ -44,7 +44,7 @@ class CustomerRefresh extends Notifier<RefreshStatus> {
     if (ref.read(authControllerProvider).value is AuthAuthenticated) {
       ref.invalidate(layananProvider);
       ref.invalidate(outletProvider);
-      ref.invalidate(pesananAktifProvider);
+      ref.invalidate(statusBerandaProvider);
       ref.invalidate(transaksiDetailProvider);
       ref.invalidate(notaProvider);
       ref.invalidate(loyaltySummaryProvider);
@@ -54,7 +54,7 @@ class CustomerRefresh extends Notifier<RefreshStatus> {
         [
           ref.read(layananProvider.future),
           ref.read(outletProvider.future),
-          ref.read(pesananAktifProvider.future),
+          ref.read(statusBerandaProvider.future),
           ref.read(unreadNotificationsProvider.future),
           ref.read(pesananControllerProvider.notifier).refresh(),
           ref.read(pickupControllerProvider.notifier).refresh(),

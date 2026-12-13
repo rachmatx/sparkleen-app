@@ -43,12 +43,18 @@ void main() {
         overrides: [homeRepositoryProvider.overrideWithValue(repository)],
       );
       addTearDown(container.dispose);
-      final subscription = container.listen(pesananAktifProvider, (_, _) {});
+      final subscription = container.listen(statusBerandaProvider, (_, _) {});
       addTearDown(subscription.close);
-      expect((await container.read(pesananAktifProvider.future))!.id, 1);
+      expect(
+        (await container.read(statusBerandaProvider.future)).aktif.single.id,
+        1,
+      );
       repository.pesananAktifResult = null;
       container.read(customerSessionRevisionProvider.notifier).advance();
-      expect(await container.read(pesananAktifProvider.future), isNull);
+      expect(
+        (await container.read(statusBerandaProvider.future)).isEmpty,
+        isTrue,
+      );
     },
   );
 
