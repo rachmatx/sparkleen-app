@@ -169,6 +169,17 @@ void main() {
     expect(item.canCancel, false);
     expect(item.statusLabel, 'Status belum tersedia');
   });
+  testWidgets('address without a map pin invites the customer to add one', (
+    tester,
+  ) async {
+    await openForm(tester, FakePickupRepository());
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('pickup-add-pin')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Belum ada titik peta'), findsOneWidget);
+  });
   testWidgets(
     'required pickup fields stay validated after scrolling to submit',
     (tester) async {

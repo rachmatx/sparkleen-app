@@ -110,6 +110,29 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
     }
   }
 
+  Future<void> _addPin() async {
+    final current = _selectedAddress;
+    if (current == null) return;
+    final revision = ref.read(customerSessionRevisionProvider);
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => AddressEditPage(initial: current)),
+    );
+    if (saved != true ||
+        !mounted ||
+        revision != ref.read(customerSessionRevisionProvider)) {
+      return;
+    }
+    try {
+      final updated = await ref.read(addressRepositoryProvider).get(current.id);
+      if (mounted && revision == ref.read(customerSessionRevisionProvider)) {
+        setState(() {
+          _selectedAddress = updated;
+          _address.text = updated.address;
+        });
+      }
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _weight.dispose();
@@ -427,6 +450,33 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
                           child: Text(
                             _selectedAddress!.landmark,
                             style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                      if (_selectedAddress != null &&
+                          _selectedAddress!.point == null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Row(
+                            children: [
+                              Icon(
+                                AppIcons.map_pin_plus,
+                                size: 18,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Belum ada titik peta. Tandai agar kurir '
+                                  'lebih mudah menemukanmu.',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ),
+                              TextButton(
+                                key: const Key('pickup-add-pin'),
+                                onPressed: _busy ? null : _addPin,
+                                child: const Text('Tandai'),
+                              ),
+                            ],
                           ),
                         ),
                       if (_addressError != null)
