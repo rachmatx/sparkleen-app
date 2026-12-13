@@ -4,6 +4,7 @@ import '../../alamat/presentation/address_page.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/app_artwork.dart';
+import '../../../core/widgets/service_artwork.dart';
 import '../../../core/theme/app_assets.dart';
 
 import 'package:flutter/material.dart';
@@ -171,6 +172,7 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
         return;
       }
       ref.invalidate(pickupControllerProvider);
+      ref.invalidate(statusBerandaProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -397,14 +399,19 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
                       if (MediaQuery.sizeOf(context).width >= 370 &&
                           MediaQuery.textScalerOf(context).scale(14) <= 17) ...[
                         const SizedBox(width: 8),
-                        AppArtwork(
-                          asset: chosen == null
-                              ? AppAssets.cuciSetrika
-                              : (AppAssets.serviceArtwork(name: chosen.nama) ??
-                                    AppAssets.home),
-                          width: 100,
-                          height: 100,
-                        ),
+                        if (chosen == null)
+                          const AppArtwork(
+                            asset: AppAssets.cuciSetrika,
+                            width: 100,
+                            height: 100,
+                          )
+                        else
+                          ServiceArtwork(
+                            name: chosen.nama,
+                            assetKey: chosen.assetKey,
+                            width: 100,
+                            height: 100,
+                          ),
                       ],
                     ],
                   ),
