@@ -204,6 +204,30 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
     }
   }
 
+  static const _slots = [
+    ('pagi', 'Pagi', '08.00'),
+    ('siang', 'Siang', '12.00'),
+    ('sore', 'Sore', '15.00'),
+  ];
+
+  static String _dateChipLabel(DateTime day, DateTime today) {
+    final diff = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+    return switch (diff) {
+      0 => 'Hari ini',
+      1 => 'Besok',
+      _ => DateFormat('EEE, d MMM', 'id_ID').format(day),
+    };
+  }
+
+  void _setDate(DateTime day) => setState(() {
+    _date = day;
+    _error = null;
+  });
+
   Future<void> _chooseDate() async {
     final today = jakartaCalendarDate();
     final chosen = await showDatePicker(
@@ -215,12 +239,7 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
       cancelText: 'Batal',
       confirmText: 'Pilih',
     );
-    if (chosen != null && mounted) {
-      setState(() {
-        _date = chosen;
-        _error = null;
-      });
-    }
+    if (chosen != null && mounted) _setDate(chosen);
   }
 
   @override
@@ -243,57 +262,154 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(text, style: theme.textTheme.labelLarge),
     );
+    final today = jakartaCalendarDate();
+    final quickDates = List.generate(
+      7,
+      (i) => DateTime(today.year, today.month, today.day + i),
+    );
+    final customDate = !quickDates.contains(_date);
     final dateField = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         label('Tanggal jemput'),
-        OutlinedButton.icon(
-          onPressed: _busy ? null : _chooseDate,
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-          ),
-          icon: const Icon(AppIcons.calendar_today_outlined, size: 17),
-          label: Text(
-            formatTanggalSingkat(_date),
-            style: theme.textTheme.bodySmall,
+        SingleChildScrollView(
+          key: const Key('pickup-date-chips'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final day in quickDates)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(_dateChipLabel(day, today)),
+                    selected: day == _date,
+                    showCheckmark: false,
+                    onSelected: _busy ? null : (_) => _setDate(day),
+                  ),
+                ),
+              ChoiceChip(
+                avatar: const Icon(AppIcons.calendar_today_outlined, size: 16),
+                label: Text(
+                  customDate ? _dateChipLabel(_date, today) : 'Lainnya',
+                ),
+                selected: customDate,
+                showCheckmark: false,
+                tooltip: 'Pilih tanggal lain',
+                onSelected: _busy ? null : (_) => _chooseDate(),
+              ),
+            ],
           ),
         ),
         if (_error?.fieldError('tgl_jemput') case final String error)
-          Text(error, style: TextStyle(color: theme.colorScheme.error)),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              error,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
       ],
     );
     final slotField = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         label('Slot waktu'),
-        DropdownButtonFormField<String>(
-          style: theme.textTheme.bodyMedium,
-          initialValue: _slot,
-          isExpanded: true,
-          decoration: const InputDecoration(
-            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-          ),
-          items: const [
-            DropdownMenuItem(value: 'pagi', child: Text('Pagi · 08.00')),
-            DropdownMenuItem(value: 'siang', child: Text('Siang · 12.00')),
-            DropdownMenuItem(value: 'sore', child: Text('Sore · 15.00')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (value, name, time) in _slots)
+              ChoiceChip(
+                key: Key('pickup-slot-$value'),
+                label: Text('$name · $time'),
+                selected: _slot == value,
+                showCheckmark: false,
+                onSelected: _busy
+                    ? null
+                    : (_) => setState(() {
+                        _slot = value;
+                        _error = null;
+                      }),
+              ),
           ],
-          onChanged: _busy
-              ? null
-              : (value) => setState(() {
-                  _slot = value!;
-                  _error = null;
-                }),
         ),
+        if (_error?.fieldError('slot_jemput') case final String error)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              error,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
       ],
+    );
+    final slotName = _slots
+        .firstWhere((slot) => slot.$1 == _slot, orElse: () => _slots[1])
+        .$2;
+    final summary = SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: AppCard(
+          key: const Key('pickup-summary'),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 2,
+                children: [
+                  Text('Perkiraan biaya', style: theme.textTheme.bodySmall),
+                  Text(
+                    estimate == null
+                        ? 'Belum dihitung'
+                        : formatRupiah(estimate),
+                    key: const Key('pickup-estimate'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${_dateChipLabel(_date, today)} · $slotName · '
+                'harga akhir ikut berat aktual',
+                key: const Key('pickup-schedule-summary'),
+                style: theme.textTheme.bodySmall,
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!.message,
+                    key: const Key('pickup-error'),
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              AppButton(
+                label: 'Kirim permintaan jemput',
+                loading: _busy,
+                onPressed: services.hasValue && items.isNotEmpty
+                    ? _submit
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
     return AppBackdrop(
       child: Scaffold(
         appBar: AppBar(title: const Text('Ajukan penjemputan')),
+        bottomNavigationBar: summary,
         body: Form(
           key: _form,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -504,27 +620,9 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
                           ],
                         ),
                       const SizedBox(height: 10),
-                      LayoutBuilder(
-                        builder: (context, constraints) =>
-                            constraints.maxWidth < 280 ||
-                                MediaQuery.textScalerOf(context).scale(14) > 18
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  dateField,
-                                  const SizedBox(height: 14),
-                                  slotField,
-                                ],
-                              )
-                            : Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: dateField),
-                                  const SizedBox(width: 10),
-                                  Expanded(child: slotField),
-                                ],
-                              ),
-                      ),
+                      dateField,
+                      const SizedBox(height: 14),
+                      slotField,
                       const SizedBox(height: 12),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,53 +659,6 @@ class _PickupFormPageState extends ConsumerState<PickupFormPage> {
                     onChanged: (_) => _changed(),
                     validator: (_) => _error?.fieldError('catatan'),
                   ),
-                ),
-                const SizedBox(height: 16),
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        spacing: 12,
-                        runSpacing: 4,
-                        children: [
-                          Text(
-                            'Perkiraan biaya',
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          Text(
-                            estimate == null
-                                ? 'Belum dihitung'
-                                : formatRupiah(estimate),
-                            style: theme.textTheme.titleSmall,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Biaya akhir mengikuti berat aktual di outlet.',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: Text(
-                      _error!.message,
-                      key: const Key('pickup-error'),
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                AppButton(
-                  label: 'Kirim permintaan jemput',
-                  loading: _busy,
-                  onPressed: services.hasValue && items.isNotEmpty
-                      ? _submit
-                      : null,
                 ),
               ],
             ),
