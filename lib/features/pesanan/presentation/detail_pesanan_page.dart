@@ -15,6 +15,7 @@ import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../application/pesanan_controller.dart';
 import '../data/transaksi_detail.dart';
+import 'widgets/delivery_card.dart';
 import 'widgets/timeline_status.dart';
 
 final transaksiDetailProvider = FutureProvider.autoDispose
@@ -78,6 +79,10 @@ class DetailPesananPage extends ConsumerWidget {
                   ),
                 ),
                 _ItemsCard(items: detail.items),
+                DeliveryCard(
+                  detail: detail,
+                  onChanged: () => ref.invalidate(transaksiDetailProvider(id)),
+                ),
                 _PaymentCard(detail: detail),
                 const SizedBox(height: 16),
                 _PinCard(pin: detail.pinPengambilan),

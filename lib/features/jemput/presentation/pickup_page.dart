@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_assets.dart';
+import '../../../core/delivery/delivery_fee.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_components.dart';
@@ -387,9 +388,19 @@ class _PickupCard extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: 10),
               child: Divider(height: 1),
             ),
+            if (item.deliveryFee != null)
+              AppSummaryRow(
+                label: item.distanceKm == null
+                    ? 'Ongkir ${item.deliveryMode.label.toLowerCase()}'
+                    : 'Ongkir ${item.deliveryMode.label.toLowerCase()} '
+                          '(${formatJarak(item.distanceKm!)})',
+                value: formatRupiah(item.deliveryFee!),
+              ),
             AppSummaryRow(
               label: 'Perkiraan biaya',
-              value: formatRupiah(item.estimatedPrice),
+              value: formatRupiah(
+                item.estimatedPrice + (item.deliveryFee ?? 0),
+              ),
               emphasized: true,
             ),
           ] else ...[

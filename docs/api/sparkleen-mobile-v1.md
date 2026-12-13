@@ -76,6 +76,7 @@ Aturan data:
 | GET | `/permintaan` | Bearer | Daftar permintaan jemput (pagination) |
 | GET | `/permintaan/{id}` | Bearer | Detail satu permintaan |
 | POST | `/permintaan/{id}/batal` | Bearer | Batalkan permintaan yang masih menunggu |
+| POST | `/transaksi/{id}/antar` | Bearer | Minta cucian diantar (rencana, lihat `docs/delivery-fee.md`) |
 | POST | `/transaksi/{id}/pembayaran` | Bearer | Buat / ambil ulang intent pembayaran online |
 | GET | `/transaksi/{id}/pembayaran` | Bearer | Status tagihan online (polling) |
 | POST | `/transaksi/{id}/pembayaran/sinkronisasi` | Bearer | Periksa gateway dan rekonsiliasi status bertanda tangan |
@@ -388,7 +389,7 @@ Response `201`:
 ```
 
 `estimasi_harga` dihitung server: `harga_per_kg × berat_perkiraan`, dibulatkan ke integer
-rupiah. `estimasi_hari` diambil dari layanan. `id_transaksi` terisi setelah kasir
+rupiah. `estimasi_hari` diambil dari layanan. Ongkir antar jemput per km (`jenis_antar`, `jarak_km`, `ongkir`) direncanakan di `docs/delivery-fee.md`. `id_transaksi` terisi setelah kasir
 mengonfirmasi dan pesanan jadi transaksi nyata; selama itu `null`.
 
 Objek permintaan juga dipakai `GET /permintaan`, `GET /permintaan/{id}`, dan

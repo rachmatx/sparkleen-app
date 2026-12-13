@@ -1,4 +1,5 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/delivery/delivery_fee.dart';
 
 class PickupRequest {
   const PickupRequest({
@@ -14,6 +15,9 @@ class PickupRequest {
     this.landmark,
     this.rejectionReason,
     this.transactionId,
+    this.deliveryMode = DeliveryMode.pickup,
+    this.distanceKm,
+    this.deliveryFee,
   });
 
   final int id;
@@ -28,6 +32,11 @@ class PickupRequest {
   final String? rejectionReason;
   final String? landmark;
   final int? transactionId;
+  final DeliveryMode deliveryMode;
+
+  /// Set by the server once it supports distance-based fees.
+  final double? distanceKm;
+  final int? deliveryFee;
 
   bool get isActive => status == 'menunggu' || status == 'diproses';
   bool get canCancel => status == 'menunggu';
@@ -58,6 +67,10 @@ class PickupRequest {
     note: json['catatan'] as String?,
     rejectionReason: json['alasan_penolakan'] as String?,
     transactionId: (json['id_transaksi'] as num?)?.toInt(),
+    deliveryMode:
+        DeliveryMode.fromApi(json['jenis_antar']) ?? DeliveryMode.pickup,
+    distanceKm: (json['jarak_km'] as num?)?.toDouble(),
+    deliveryFee: (json['ongkir'] as num?)?.toInt(),
   );
 }
 
@@ -97,6 +110,8 @@ class PickupRepository {
     required String slot,
     String note = '',
     int? addressId,
+    DeliveryMode deliveryMode = DeliveryMode.pickup,
+    DeliveryFee? fee,
   }) async {
     final response = await _client.post(
       '/permintaan',
@@ -108,6 +123,11 @@ class PickupRepository {
         'tgl_jemput': date,
         'slot_jemput': slot,
         'catatan': note,
+        // Ignored by the current backend; it recomputes distance and fee
+        // from the outlet and address pins once it supports them.
+        'jenis_antar': deliveryMode.apiValue,
+        'jarak_km': ?fee?.distanceKm.roundTo2,
+        'ongkir': ?fee?.amount,
       },
     );
     return PickupRequest.fromJson(response.asMap);
@@ -116,4 +136,8 @@ class PickupRepository {
   Future<void> cancel(int id) async {
     await _client.post('/permintaan/$id/batal');
   }
+}
+
+extension on double {
+  double get roundTo2 => (this * 100).roundToDouble() / 100;
 }

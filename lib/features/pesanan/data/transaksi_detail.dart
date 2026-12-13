@@ -1,3 +1,4 @@
+import '../../../core/delivery/delivery_fee.dart';
 import 'laundry_workflow.dart';
 
 enum TimelineState { done, current, pending }
@@ -86,6 +87,40 @@ class PembayaranItem {
   }
 }
 
+class TransaksiAntar {
+  const TransaksiAntar({
+    required this.status,
+    required this.alamat,
+    this.mode = DeliveryMode.delivery,
+    this.jarakKm,
+    this.ongkir,
+  });
+
+  final String status;
+  final String alamat;
+  final DeliveryMode mode;
+  final double? jarakKm;
+  final int? ongkir;
+
+  String get statusLabel => switch (status) {
+    'menunggu' => 'Menunggu konfirmasi outlet',
+    'dijadwalkan' => 'Dijadwalkan',
+    'diantar' => 'Sedang diantar',
+    'selesai' => 'Sudah diantar',
+    'ditolak' => 'Ditolak outlet',
+    'dibatalkan' => 'Dibatalkan',
+    _ => 'Diproses outlet',
+  };
+
+  factory TransaksiAntar.fromJson(Map<String, dynamic> json) => TransaksiAntar(
+    status: json['status'] as String? ?? '',
+    alamat: json['alamat'] as String? ?? '',
+    mode: DeliveryMode.fromApi(json['jenis_antar']) ?? DeliveryMode.delivery,
+    jarakKm: (json['jarak_km'] as num?)?.toDouble(),
+    ongkir: (json['ongkir'] as num?)?.toInt(),
+  );
+}
+
 class TransaksiDetail {
   const TransaksiDetail({
     required this.id,
@@ -105,6 +140,7 @@ class TransaksiDetail {
     this.tglAktual,
     this.metodePembayaran,
     this.pinPengambilan,
+    this.antar,
   });
 
   final int id;
@@ -124,6 +160,14 @@ class TransaksiDetail {
   final List<TransaksiItem> items;
   final List<PembayaranItem> pembayaran;
   final List<TimelineStep> timeline;
+
+  /// Delivery back to the customer, once requested. Null when the customer
+  /// collects at the outlet (or the backend does not support delivery yet).
+  final TransaksiAntar? antar;
+
+  /// Walk-in orders can still ask for delivery until they are collected.
+  bool get bisaMintaAntar =>
+      antar == null && status != 'diambil' && status != 'batal';
 
   LaundryWorkflow get workflow =>
       LaundryWorkflow.fromNames(items.map((item) => item.namaLayanan));
@@ -192,6 +236,11 @@ class TransaksiDetail {
       items: _parseList(json['items'], TransaksiItem.fromJson),
       pembayaran: _parseList(json['pembayaran'], PembayaranItem.fromJson),
       timeline: _parseList(json['timeline'], TimelineStep.fromJson),
+      antar: json['antar'] is Map
+          ? TransaksiAntar.fromJson(
+              Map<String, dynamic>.from(json['antar'] as Map),
+            )
+          : null,
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:sparkleen_mobile/core/delivery/delivery_fee.dart';
 import 'package:sparkleen_mobile/features/nota/data/nota_data.dart';
 import 'package:sparkleen_mobile/features/pesanan/data/transaksi_detail.dart';
 import 'package:sparkleen_mobile/features/pesanan/data/transaksi_repository.dart';
@@ -39,6 +40,19 @@ class FakeTransaksiRepository implements TransaksiRepository {
   final List<int> detailCalls = [];
   final List<int> perPageCalls = [];
   final List<int> notaCalls = [];
+  final List<({int id, int addressId, int? fee})> deliveryCalls = [];
+  Object? deliveryError;
+
+  @override
+  Future<void> requestDelivery(
+    int id, {
+    required int addressId,
+    DeliveryFee? fee,
+  }) async {
+    deliveryCalls.add((id: id, addressId: addressId, fee: fee?.amount));
+    final failure = deliveryError;
+    if (failure != null) throw failure;
+  }
 
   @override
   Future<TransaksiListResult> list({
