@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import '../../../core/theme/app_icons.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +12,7 @@ import '../../../core/map/geo_point.dart';
 import '../../../core/map/map_tiles.dart';
 import '../../../core/providers.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/swipe_navigation.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../auth/application/auth_controller.dart';
@@ -166,7 +170,7 @@ class _AddressPageState extends ConsumerState<AddressPage> {
                     );
                   }
                   final a = result.items[index];
-                  return AppCard(
+                  final card = AppCard(
                     onTap: _busy
                         ? null
                         : () {
@@ -244,6 +248,13 @@ class _AddressPageState extends ConsumerState<AddressPage> {
                         ),
                       ],
                     ),
+                  );
+                  if (widget.select) return card;
+                  return _SwipeAddress(
+                    address: a,
+                    enabled: !_busy,
+                    onAction: (action) => _act(a, action),
+                    child: card,
                   );
                 },
               ),
@@ -589,6 +600,64 @@ class _LocationField extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Geser kanan = jadikan alamat utama, geser kiri = hapus (tetap lewat dialog
+/// konfirmasi). Menu titik tiga tetap ada untuk yang tidak suka menggeser.
+class _SwipeAddress extends StatelessWidget {
+  const _SwipeAddress({
+    required this.address,
+    required this.enabled,
+    required this.onAction,
+    required this.child,
+  });
+
+  final CustomerAddress address;
+  final bool enabled;
+  final Future<void> Function(String action) onAction;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final canPrimary = !address.isDefault;
+    return Dismissible(
+      key: ValueKey('address-swipe-${address.id}'),
+      direction: !enabled
+          ? DismissDirection.none
+          : canPrimary
+          ? DismissDirection.horizontal
+          : DismissDirection.endToStart,
+      dismissThresholds: const {
+        DismissDirection.startToEnd: .3,
+        DismissDirection.endToStart: .3,
+      },
+      confirmDismiss: (direction) async {
+        unawaited(HapticFeedback.lightImpact());
+        // Kartu selalu kembali; daftar dimuat ulang setelah aksi berhasil.
+        unawaited(
+          onAction(
+            direction == DismissDirection.startToEnd ? 'primary' : 'delete',
+          ),
+        );
+        return false;
+      },
+      background: SwipeActionBackground(
+        icon: AppIcons.star_border_rounded,
+        label: 'Jadikan utama',
+        color: colors.primary,
+        foreground: colors.onPrimary,
+      ),
+      secondaryBackground: SwipeActionBackground(
+        icon: AppIcons.delete_outline,
+        label: 'Hapus',
+        color: colors.error,
+        foreground: colors.onError,
+        alignEnd: true,
+      ),
+      child: child,
     );
   }
 }

@@ -64,16 +64,21 @@ void main() {
       overrides: [transaksiRepositoryProvider.overrideWithValue(repository)],
     );
     addTearDown(container.dispose);
-    final subscription = container.listen(pesananControllerProvider, (_, _) {});
+    final subscription = container.listen(
+      pesananControllerProvider(PesananScope.aktif),
+      (_, _) {},
+    );
     addTearDown(subscription.close);
-    await container.read(pesananControllerProvider.future);
+    await container.read(pesananControllerProvider(PesananScope.aktif).future);
     final oldPage = container
-        .read(pesananControllerProvider.notifier)
+        .read(pesananControllerProvider(PesananScope.aktif).notifier)
         .loadMore();
     repository.results['aktif:1'] = [testTransaksi(2)];
     container.read(customerSessionRevisionProvider.notifier).advance();
     expect(
-      (await container.read(pesananControllerProvider.future)).items.single.id,
+      (await container.read(
+        pesananControllerProvider(PesananScope.aktif).future,
+      )).items.single.id,
       2,
     );
     repository.pendingPage.complete(
@@ -86,7 +91,11 @@ void main() {
     );
     await oldPage;
     expect(
-      container.read(pesananControllerProvider).value!.items.map((e) => e.id),
+      container
+          .read(pesananControllerProvider(PesananScope.aktif))
+          .value!
+          .items
+          .map((e) => e.id),
       [2],
     );
   });

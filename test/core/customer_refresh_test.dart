@@ -43,8 +43,9 @@ void main() {
       ],
     );
     await c.read(authControllerProvider.future);
-    await c.read(pesananControllerProvider.future);
-    await c.read(pesananControllerProvider.notifier).load(PesananScope.selesai);
+    await c.read(pesananControllerProvider(PesananScope.aktif).future);
+    await c.read(pesananControllerProvider(PesananScope.selesai).future);
+    orders.calls.clear();
     repo.pending = Completer();
     final first = c.read(customerRefreshProvider.notifier).refresh();
     final second = c.read(customerRefreshProvider.notifier).refresh();
@@ -69,10 +70,11 @@ void main() {
           .poin,
       99,
     );
-    expect(
-      c.read(pesananControllerProvider).value!.scope,
-      PesananScope.selesai,
-    );
+    // Hanya segmen yang sudah dibuka yang dimuat ulang.
+    expect(orders.calls, [
+      (status: 'aktif', page: 1),
+      (status: 'selesai', page: 1),
+    ]);
     expect(c.read(customerRefreshProvider).failed, false);
     expect(c.read(customerRefreshProvider).busy, false);
   });

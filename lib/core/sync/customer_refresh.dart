@@ -56,7 +56,10 @@ class CustomerRefresh extends Notifier<RefreshStatus> {
           ref.read(outletProvider.future),
           ref.read(statusBerandaProvider.future),
           ref.read(unreadNotificationsProvider.future),
-          ref.read(pesananControllerProvider.notifier).refresh(),
+          // Hanya segmen yang pernah dibuka; sisanya dimuat saat digeser.
+          for (final scope in PesananScope.values)
+            if (ref.exists(pesananControllerProvider(scope)))
+              ref.read(pesananControllerProvider(scope).notifier).refresh(),
           ref.read(pickupControllerProvider.notifier).refresh(),
         ].map(
           (future) => future.then(
