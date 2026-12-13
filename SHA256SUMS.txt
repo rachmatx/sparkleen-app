@@ -1,2 +1,2 @@
-d5bad878dc4b88825e0fd5ae1bed7e3859763f5181f61ce7abe74bcffe218f26  SmartPay-1.0.0-arm64.apk
-f6461ebbc5de09a8be84e25a3c412fabcc24c8c9cc03f1a1014543623b8c7c13  Sparkleen-0.0.9-preview-arm64.apk
+21226b43b6b4fc9cc3852f96eca92f548e817fad39c5aea54597bf9d52828dbc  SmartPay-1.1.1-arm64.apk
+e8990dd85581f602ac1ff577d4ed45e0695ae43c3da23dd591d4bb840b2be3e9  Sparkleen-0.0.10-preview-arm64.apk
