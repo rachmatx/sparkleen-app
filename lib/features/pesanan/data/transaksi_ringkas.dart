@@ -33,6 +33,8 @@ class TransaksiRingkas {
   final String status;
   final String statusLabel;
 
+  bool get isSiapDiambil => status == 'selesai';
+
   bool get isAktif =>
       status == 'menunggu' || status == 'proses' || status == 'setrika';
 

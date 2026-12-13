@@ -20,7 +20,7 @@ abstract final class AppAssets {
     if (assetKey != null && assetKey.trim().isNotEmpty) {
       return switch (assetKey.trim()) {
         'cuci_kering' || 'cuci_reguler' || 'cuci_kilat' => cuciKering,
-        'cuci_setrika' || 'setrika_saja' => cuciSetrika,
+        'cuci_setrika' => cuciSetrika,
         _ => null,
       };
     }
@@ -34,8 +34,7 @@ abstract final class AppAssets {
       'cuci & setrika' ||
       'cuci + setrika' ||
       'cuci dan setrika' ||
-      'cuci setrika' ||
-      'setrika saja' => cuciSetrika,
+      'cuci setrika' => cuciSetrika,
       _ => null,
     };
   }

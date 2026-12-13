@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:sparkleen_mobile/core/api/api_exception.dart';
 import 'package:sparkleen_mobile/core/providers.dart';
 import 'package:sparkleen_mobile/core/theme/app_theme.dart';
+import 'package:sparkleen_mobile/core/utils/formatters.dart';
 import 'package:sparkleen_mobile/features/auth/application/auth_controller.dart';
 import 'package:sparkleen_mobile/features/home/application/home_providers.dart';
 import 'package:sparkleen_mobile/features/jemput/application/pickup_controller.dart';
@@ -169,6 +171,17 @@ void main() {
     expect(item.canCancel, false);
     expect(item.statusLabel, 'Status belum tersedia');
   });
+  testWidgets('address without a map pin invites the customer to add one', (
+    tester,
+  ) async {
+    await openForm(tester, FakePickupRepository());
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('pickup-add-pin')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Belum ada titik peta'), findsOneWidget);
+  });
   testWidgets(
     'required pickup fields stay validated after scrolling to submit',
     (tester) async {
@@ -204,6 +217,42 @@ void main() {
       repo.pendingCreate!.complete(pickup());
       await tester.pumpAndSettle();
       expect(find.byType(PickupFormPage), findsNothing);
+    },
+  );
+  testWidgets(
+    'date and slot chips are tappable and the sticky summary follows them',
+    (tester) async {
+      final repo = FakePickupRepository();
+      await openForm(tester, repo);
+      final summary = find.byKey(const Key('pickup-schedule-summary'));
+      expect(
+        find.text('Kirim permintaan jemput').hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('Belum dihitung'), findsOneWidget);
+      expect(tester.widget<Text>(summary).data, startsWith('Besok · Siang'));
+      await tester.tap(find.byType(DropdownButtonFormField<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cuci Kering').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('pickup-weight')), '4,5');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      expect(find.text(formatRupiah(31500)), findsOneWidget);
+      await tester.ensureVisible(find.text('Hari ini'));
+      await tester.tap(find.text('Hari ini'));
+      await tester.ensureVisible(find.byKey(const Key('pickup-slot-pagi')));
+      await tester.tap(find.byKey(const Key('pickup-slot-pagi')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(summary).data, startsWith('Hari ini · Pagi'));
+      await tester.tap(find.text('Kirim permintaan jemput'));
+      await tester.pumpAndSettle();
+      expect(repo.creates, 1);
+      expect(
+        repo.submitted!['tgl_jemput'],
+        DateFormat('yyyy-MM-dd').format(jakartaCalendarDate()),
+      );
+      expect(repo.submitted!['slot_jemput'], 'pagi');
     },
   );
   testWidgets('server conflict remains on form and shows a useful error', (

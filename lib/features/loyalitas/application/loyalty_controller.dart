@@ -151,7 +151,7 @@ class RedemptionController extends AsyncNotifier<RedemptionView> {
       ref.invalidate(notaProvider(id));
       ref.invalidate(paymentControllerProvider(id));
       ref.invalidate(pesananControllerProvider);
-      ref.invalidate(pesananAktifProvider);
+      ref.invalidate(statusBerandaProvider);
       try {
         await ref.read(authControllerProvider.notifier).refreshMe();
       } on Object {

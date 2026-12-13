@@ -1,3 +1,4 @@
+import 'package:sparkleen_mobile/core/widgets/service_artwork.dart';
 import 'package:sparkleen_mobile/features/alamat/application/address_controller.dart';
 
 import '../support/address_fakes.dart';
@@ -12,7 +13,6 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:sparkleen_mobile/core/providers.dart';
 import 'package:sparkleen_mobile/core/utils/contact_links.dart';
 import 'package:sparkleen_mobile/core/theme/app_theme.dart';
-import 'package:sparkleen_mobile/core/widgets/app_artwork.dart';
 import 'package:sparkleen_mobile/features/auth/application/auth_controller.dart';
 import 'package:sparkleen_mobile/features/auth/data/pelanggan.dart';
 import 'package:sparkleen_mobile/features/auth/presentation/activate_page.dart';
@@ -256,7 +256,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.textContaining('Rp 7.000 per kg'), findsOneWidget);
-    expect(find.byType(IllustrationPanel), findsWidgets);
+    expect(find.byType(ServiceArtwork), findsWidgets);
     await tester.tap(find.text('Tutup'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Chat WhatsApp'), 200);
