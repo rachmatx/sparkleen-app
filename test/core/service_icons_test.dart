@@ -13,8 +13,8 @@ void main() {
 
   test('every service icon is bundled', () async {
     for (final asset in ServiceIcons.all) {
-      final svg = await rootBundle.loadString(asset);
-      expect(svg, contains('<svg'), reason: asset);
+      final bytes = await rootBundle.load(asset);
+      expect(bytes.lengthInBytes, greaterThan(0), reason: asset);
     }
   });
 
@@ -80,10 +80,18 @@ void main() {
     expect(premium.layers, [ServiceIcons.setrika]);
     expect(premium.badge, ServiceIcons.badgePremium);
 
+    expect(ServiceIcons.resolve(name: 'Cuci + Setrika Kilat').layers, [
+      ServiceIcons.bajuSetrika,
+    ]);
+    expect(ServiceIcons.resolve(name: 'Setrika Jas').layers, [
+      ServiceIcons.jas,
+      ServiceIcons.setrika,
+    ]);
+
     expect(ServiceIcons.resolve(name: 'Cuci Setrika').badge, isNull);
   });
 
-  testWidgets('a new service renders vector artwork instead of text only', (
+  testWidgets('a new service renders artwork instead of text only', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -99,6 +107,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byType(SvgPicture), findsNWidgets(3));
+    // Shoe + bubbles is one combined illustration, plus the express badge.
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(SvgPicture), findsOneWidget);
   });
 }

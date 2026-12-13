@@ -1,37 +1,47 @@
 import 'app_assets.dart';
 
-/// Vector icons for laundry services, composed automatically from keywords in
+/// Icons for laundry services, composed automatically from keywords in
 /// the service name a cashier types (for example "Setrika Saja" → iron,
 /// "Cuci + Setrika" → shirt and iron, "Cuci Sepatu Kilat" → shoe, bubbles and
 /// an express badge). Every service gets artwork, never just text.
 abstract final class ServiceIcons {
-  static const _dir = 'assets/services/svg';
+  static const _dir = 'assets/services';
 
-  static const baju = '$_dir/baju.svg';
-  static const setrika = '$_dir/setrika.svg';
-  static const mesinCuci = '$_dir/mesin_cuci.svg';
-  static const jemur = '$_dir/jemur.svg';
-  static const gantungan = '$_dir/gantungan.svg';
-  static const lipat = '$_dir/lipat.svg';
-  static const busa = '$_dir/busa.svg';
-  static const sepatu = '$_dir/sepatu.svg';
-  static const tas = '$_dir/tas.svg';
-  static const karpet = '$_dir/karpet.svg';
-  static const boneka = '$_dir/boneka.svg';
-  static const selimut = '$_dir/selimut.svg';
-  static const gorden = '$_dir/gorden.svg';
-  static const jas = '$_dir/jas.svg';
-  static const helm = '$_dir/helm.svg';
-  static const umum = '$_dir/umum.svg';
-  static const kilau = '$_dir/kilau.svg';
-  static const badgeKilat = '$_dir/badge_kilat.svg';
-  static const badgePremium = '$_dir/badge_premium.svg';
+  static const baju = '$_dir/service_baju.webp';
+  static const setrika = '$_dir/service_setrika.webp';
+  static const mesinCuci = '$_dir/service_mesin_cuci.webp';
+  static const jemur = '$_dir/service_jemur.webp';
+  static const gantungan = '$_dir/service_gantungan.webp';
+  static const lipat = '$_dir/service_lipat.webp';
+  static const busa = '$_dir/service_busa.webp';
+  static const sepatu = '$_dir/service_sepatu.webp';
+  static const tas = '$_dir/service_tas.webp';
+  static const karpet = '$_dir/service_karpet.webp';
+  static const boneka = '$_dir/service_boneka.webp';
+  static const selimut = '$_dir/service_selimut.webp';
+  static const gorden = '$_dir/service_gorden.webp';
+  static const jas = '$_dir/service_jas.webp';
+  static const helm = '$_dir/service_helm.webp';
+  static const umum = '$_dir/service_umum.webp';
+
+  /// Pairs drawn as one illustration instead of two stacked layers.
+  static const bajuSetrika = '$_dir/service_cuci_setrika_combo.webp';
+  static const sepatuBusa = '$_dir/service_sepatu_busa_combo.webp';
+
+  static const kilau = '$_dir/svg/kilau.svg';
+  static const badgeKilat = '$_dir/svg/badge_kilat.svg';
+  static const badgePremium = '$_dir/svg/badge_premium.svg';
 
   static const all = [
     baju, setrika, mesinCuci, jemur, gantungan, lipat, busa, sepatu, tas, //
-    karpet, boneka, selimut, gorden, jas, helm, umum, kilau, badgeKilat,
-    badgePremium,
+    karpet, boneka, selimut, gorden, jas, helm, umum, bajuSetrika,
+    sepatuBusa, kilau, badgeKilat, badgePremium,
   ];
+
+  static const _combos = {
+    '$baju+$setrika': bajuSetrika,
+    '$sepatu+$busa': sepatuBusa,
+  };
 
   /// Items being cleaned. A keyword matches whole words, also with the
   /// suffixes -nya and -an ("sepatunya", "setrikaan"), but never "jasa".
@@ -81,10 +91,12 @@ abstract final class ServiceIcons {
     final raster = AppAssets.serviceArtwork(name: name, assetKey: assetKey);
     final badge = _badgeFor(_normalize(name));
     if (raster != null) return ServiceArt(raster: raster, badge: badge);
-    return ServiceArt(layers: layersFor(name), badge: badge);
+    final layers = layersFor(name);
+    final combo = layers.length == 2 ? _combos[layers.join('+')] : null;
+    return ServiceArt(layers: combo == null ? layers : [combo], badge: badge);
   }
 
-  /// Up to two vector layers: the back one first, the front one second.
+  /// Up to two layers: the back one first, the front one second.
   static List<String> layersFor(String name) {
     final text = _normalize(name);
     if (text.isEmpty) return const [umum];
@@ -159,8 +171,8 @@ abstract final class ServiceIcons {
   }
 }
 
-/// Artwork for one service: either a hand-made raster illustration or a stack
-/// of vector layers, plus an optional corner badge (express or premium).
+/// Artwork for one service: either a catalogue illustration or a stack of
+/// icon layers, plus an optional corner badge (express or premium).
 class ServiceArt {
   const ServiceArt({this.raster, this.layers = const [], this.badge});
 

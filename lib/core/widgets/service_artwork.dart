@@ -7,7 +7,7 @@ import 'app_artwork.dart';
 
 /// Decorative artwork for a laundry service. Known catalogue services keep
 /// their illustrated image; any other name a cashier types is matched by
-/// keyword to vector icons, so new services never show as text only.
+/// keyword to icons, so new services never show as text only.
 class ServiceArtwork extends StatelessWidget {
   const ServiceArtwork({
     super.key,
@@ -128,7 +128,14 @@ class _Svg extends StatelessWidget {
   final String asset;
 
   @override
-  Widget build(BuildContext context) => SvgPicture.asset(
+  Widget build(BuildContext context) => asset.endsWith('.svg')
+      ? _vector(context)
+      : LayoutBuilder(
+          builder: (context, c) =>
+              AppArtwork(asset: asset, width: c.maxWidth, height: c.maxHeight),
+        );
+
+  Widget _vector(BuildContext context) => SvgPicture.asset(
     asset,
     fit: BoxFit.contain,
     excludeFromSemantics: true,
