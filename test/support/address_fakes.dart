@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:sparkleen_mobile/core/api/api_client.dart';
+import 'package:sparkleen_mobile/core/map/geo_point.dart';
 import 'package:sparkleen_mobile/features/alamat/data/address_repository.dart';
 
 import '../support/auth_fakes.dart';
@@ -10,12 +11,14 @@ CustomerAddress savedAddress({
   String label = 'Rumah',
   bool primary = true,
   String? address,
+  GeoPoint? point,
 }) => CustomerAddress(
   id: id,
   label: label,
   address: address ?? testPelanggan.alamat,
   landmark: 'Pagar biru',
   isDefault: primary,
+  point: point,
 );
 
 class FakeAddresses implements AddressRepository {
@@ -23,6 +26,7 @@ class FakeAddresses implements AddressRepository {
   ApiClient get client => throw UnimplementedError();
   List<CustomerAddress> items = [savedAddress()];
   int saves = 0, deletes = 0, primaries = 0;
+  GeoPoint? lastPoint;
   int lastPage = 1;
   AddressList? next;
   Object? error;
@@ -45,8 +49,10 @@ class FakeAddresses implements AddressRepository {
     required String address,
     required String landmark,
     required bool isDefault,
+    GeoPoint? point,
   }) async {
     saves++;
+    lastPoint = point;
     if (pending != null) await pending!.future;
     if (error != null) throw error!;
     id ??= items.fold(0, (int prev, a) => a.id > prev ? a.id : prev) + 1;
@@ -63,6 +69,7 @@ class FakeAddresses implements AddressRepository {
             address: a.address,
             landmark: a.landmark,
             isDefault: primary ? false : a.isDefault,
+            point: a.point,
           ),
       CustomerAddress(
         id: id,
@@ -70,6 +77,7 @@ class FakeAddresses implements AddressRepository {
         address: address,
         landmark: landmark,
         isDefault: primary,
+        point: point,
       ),
     ];
   }
