@@ -17,6 +17,7 @@ import '../../../core/widgets/app_components.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../application/payment_controller.dart';
+import '../data/smart_pay_launcher.dart';
 
 class PaymentPage extends ConsumerStatefulWidget {
   const PaymentPage({super.key, required this.id});
@@ -80,6 +81,30 @@ class _PaymentPageState extends ConsumerState<PaymentPage>
     if (confirmed == true && mounted) {
       await ref.read(paymentControllerProvider(widget.id).notifier).cancel();
     }
+  }
+
+  /// Membuat tagihan lalu langsung membuka Smart Pay bila tagihan siap.
+  Future<void> _startAndOpen(String method) async {
+    final provider = paymentControllerProvider(widget.id);
+    await ref.read(provider.notifier).start(method);
+    if (!mounted) return;
+    final payment = ref.read(provider).value?.snapshot;
+    final code = payment?.detail['simulation_code'];
+    if (payment?.status == 'PENDING' && code is String) {
+      await _openSmartPay(code);
+    }
+  }
+
+  Future<void> _openSmartPay(String code) async {
+    final opened = await ref.read(smartPayLauncherProvider).open(code);
+    if (opened || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Smart Pay belum terpasang. Salin kode simulasi untuk bayar manual.',
+        ),
+      ),
+    );
   }
 
   @override
@@ -241,7 +266,7 @@ class _PaymentPageState extends ConsumerState<PaymentPage>
                           FilledButton.icon(
                             onPressed: view.busy
                                 ? null
-                                : () => actions.start('QRIS'),
+                                : () => _startAndOpen('QRIS'),
                             icon: const Icon(AppIcons.qr_code_2),
                             label: const Text('Buat QR simulasi'),
                           ),
@@ -249,7 +274,7 @@ class _PaymentPageState extends ConsumerState<PaymentPage>
                           OutlinedButton.icon(
                             onPressed: view.busy
                                 ? null
-                                : () => actions.start('TRANSFER'),
+                                : () => _startAndOpen('TRANSFER'),
                             icon: const Icon(AppIcons.account_balance_outlined),
                             label: const Text('Transfer simulasi'),
                           ),
@@ -353,10 +378,22 @@ class _PaymentPageState extends ConsumerState<PaymentPage>
                     ),
                   ),
                   const SizedBox(height: 18),
-                  FilledButton(
-                    onPressed: view.busy ? null : actions.sync,
-                    child: const Text('Periksa status'),
-                  ),
+                  if (payment.status == 'PENDING' && code is String) ...[
+                    FilledButton.icon(
+                      onPressed: view.busy ? null : () => _openSmartPay(code),
+                      icon: const Icon(AppIcons.arrow_forward_rounded),
+                      label: const Text('Bayar di Smart Pay'),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: view.busy ? null : actions.sync,
+                      child: const Text('Periksa status'),
+                    ),
+                  ] else
+                    FilledButton(
+                      onPressed: view.busy ? null : actions.sync,
+                      child: const Text('Periksa status'),
+                    ),
                   TextButton(
                     onPressed: view.busy ? null : _cancel,
                     style: TextButton.styleFrom(foregroundColor: colors.error),

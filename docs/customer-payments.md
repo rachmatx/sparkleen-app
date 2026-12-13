@@ -16,6 +16,17 @@ tindih. Response terlambat dari akun sebelumnya tidak boleh memperbarui akun bar
 Kegagalan jaringan mempertahankan snapshot/kode dan menampilkan pesan retry.
 Pembayaran sukses menginvalidasi detail, nota, daftar dan ringkasan pesanan.
 
+## Buka Smart Pay langsung (Desember 2026)
+
+Setelah tagihan PENDING dibuat, aplikasi otomatis membuka
+`smartpay://pay?id=<simulation_code>&from=sparkleen` (url_launcher). Tombol
+"Bayar di Smart Pay" membuka ulang tagihan yang sama. Smart Pay mengecek tagihan
+ke Payment API lalu meminta PIN/biometrik; setelah sukses tombol "Kembali ke
+Sparkleen" menutup Smart Pay dan halaman ini mengecek status saat kembali ke
+foreground. Bila Smart Pay belum terpasang, snackbar mengarahkan ke salin kode.
+Butuh Smart Pay versi dengan deep link (`rachmatx/smart-pay`, intent-filter
+`smartpay://pay`). Android memerlukan entri `<queries>` untuk scheme `smartpay`.
+
 ## Integrasi dan batas
 
 - Flutter hanya memakai bearer pelanggan ke Laundry; tidak menyimpan merchant key.

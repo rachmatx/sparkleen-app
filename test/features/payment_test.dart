@@ -12,6 +12,7 @@ import 'package:sparkleen_mobile/core/providers.dart';
 import 'package:sparkleen_mobile/core/theme/app_theme.dart';
 import 'package:sparkleen_mobile/features/pembayaran/application/payment_controller.dart';
 import 'package:sparkleen_mobile/features/pembayaran/data/payment_repository.dart';
+import 'package:sparkleen_mobile/features/pembayaran/data/smart_pay_launcher.dart';
 import 'package:sparkleen_mobile/features/pembayaran/presentation/payment_page.dart';
 
 PaymentSnapshot snapshot({
@@ -62,14 +63,27 @@ class FakePayments implements PaymentRepository {
   }
 }
 
+class FakeSmartPay extends SmartPayLauncher {
+  FakeSmartPay({this.installed = true});
+  final bool installed;
+  final opened = <String>[];
+  @override
+  Future<bool> open(String code) async {
+    opened.add(code);
+    return installed;
+  }
+}
+
 Widget app(
   FakePayments repository, {
+  FakeSmartPay? smartPay,
   Brightness brightness = Brightness.light,
   double scale = 1,
 }) => ProviderScope(
   retry: (_, _) => null,
   overrides: [
     paymentRepositoryProvider.overrideWithValue(repository),
+    smartPayLauncherProvider.overrideWithValue(smartPay ?? FakeSmartPay()),
     tokenStorageProvider.overrideWithValue(FakeTokenStorage('fixture-token')),
   ],
   child: MaterialApp(
@@ -238,4 +252,46 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  test('Smart Pay link carries the bill code and source', () {
+    expect(
+      SmartPayLauncher.linkFor('3f2a-uuid').toString(),
+      'smartpay://pay?id=3f2a-uuid&from=sparkleen',
+    );
+  });
+  testWidgets('creating a bill opens Smart Pay automatically', (tester) async {
+    final smartPay = FakeSmartPay();
+    await tester.pumpWidget(app(FakePayments(), smartPay: smartPay));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buat QR simulasi'));
+    await tester.pumpAndSettle();
+    expect(smartPay.opened, ['fixture-demo-code']);
+  });
+  testWidgets('pending bill can reopen Smart Pay from its button', (
+    tester,
+  ) async {
+    final smartPay = FakeSmartPay();
+    final repository = FakePayments()
+      ..current = snapshot(status: 'PENDING', method: 'QRIS');
+    await tester.pumpWidget(app(repository, smartPay: smartPay));
+    await tester.pumpAndSettle();
+    expect(smartPay.opened, isEmpty);
+    await tester.scrollUntilVisible(
+      find.text('Bayar di Smart Pay'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Bayar di Smart Pay'));
+    await tester.pumpAndSettle();
+    expect(smartPay.opened, ['fixture-demo-code']);
+  });
+  testWidgets('missing Smart Pay explains the manual fallback', (tester) async {
+    final smartPay = FakeSmartPay(installed: false);
+    await tester.pumpWidget(app(FakePayments(), smartPay: smartPay));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buat QR simulasi'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Smart Pay belum terpasang'), findsOneWidget);
+    expect(find.text('fixture-demo-code'), findsOneWidget);
+  });
 }
