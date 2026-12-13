@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_assets.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_artwork.dart';
+import '../../../core/widgets/service_artwork.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/status_chip.dart';
@@ -467,10 +468,6 @@ class _ServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final asset = AppAssets.serviceArtwork(
-      name: layanan.nama,
-      assetKey: layanan.assetKey,
-    );
     return AppCard(
       padding: const EdgeInsets.all(12),
       onTap: () => showModalBottomSheet<void>(
@@ -483,10 +480,13 @@ class _ServiceCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (asset != null) ...[
-                  IllustrationPanel(asset: asset, width: 100, height: 86),
-                  const SizedBox(height: 16),
-                ],
+                ServiceArtwork(
+                  name: layanan.nama,
+                  assetKey: layanan.assetKey,
+                  width: 100,
+                  height: 86,
+                ),
+                const SizedBox(height: 16),
                 Text(layanan.nama, style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 Text(
@@ -514,19 +514,15 @@ class _ServiceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (asset != null)
-            IllustrationPanel(
-              asset: asset,
+          Padding(
+            padding: const EdgeInsets.all(3),
+            child: ServiceArtwork(
+              name: layanan.nama,
+              assetKey: layanan.assetKey,
               width: double.infinity,
-              height: 84,
-              padding: const EdgeInsets.all(3),
-            )
-          else
-            Icon(
-              AppIcons.local_laundry_service_outlined,
-              size: 36,
-              color: theme.colorScheme.primary,
+              height: 78,
             ),
+          ),
           const SizedBox(height: 4),
           Text(layanan.nama, style: theme.textTheme.titleSmall),
           const SizedBox(height: 6),
