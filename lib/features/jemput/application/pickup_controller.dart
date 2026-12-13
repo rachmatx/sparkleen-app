@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
+import '../../home/application/home_providers.dart';
 import '../data/pickup_repository.dart';
 
 final pickupRepositoryProvider = Provider<PickupRepository>(
@@ -74,6 +75,7 @@ class PickupController extends AsyncNotifier<PickupState> {
     final revision = ref.read(customerSessionRevisionProvider);
     await _repository.cancel(id);
     if (ref.mounted && revision == ref.read(customerSessionRevisionProvider)) {
+      ref.invalidate(statusBerandaProvider);
       await refresh();
     }
   }

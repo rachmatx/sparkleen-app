@@ -1,3 +1,4 @@
+import 'package:sparkleen_mobile/core/widgets/service_artwork.dart';
 import 'package:sparkleen_mobile/features/alamat/application/address_controller.dart';
 
 import '../support/address_fakes.dart';
@@ -10,8 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sparkleen_mobile/core/providers.dart';
+import 'package:sparkleen_mobile/core/utils/contact_links.dart';
 import 'package:sparkleen_mobile/core/theme/app_theme.dart';
-import 'package:sparkleen_mobile/core/widgets/app_artwork.dart';
 import 'package:sparkleen_mobile/features/auth/application/auth_controller.dart';
 import 'package:sparkleen_mobile/features/auth/data/pelanggan.dart';
 import 'package:sparkleen_mobile/features/auth/presentation/activate_page.dart';
@@ -200,7 +201,7 @@ void main() {
     },
   );
 
-  testWidgets('service sheet, outlet copy, points and order links work', (
+  testWidgets('service sheet, outlet contact, points and order links work', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -208,6 +209,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     String? copied;
+    final opened = <Uri>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
       (call) async {
@@ -238,6 +240,10 @@ void main() {
           transaksiRepositoryProvider.overrideWithValue(
             redesignTransaksiRepository(),
           ),
+          externalLinkOpenerProvider.overrideWithValue((uri) async {
+            opened.add(uri);
+            return uri.scheme != 'tel';
+          }),
         ],
         child: const SparkleenApp(),
       ),
@@ -250,18 +256,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.textContaining('Rp 7.000 per kg'), findsOneWidget);
-    expect(find.byType(IllustrationPanel), findsWidgets);
+    expect(find.byType(ServiceArtwork), findsWidgets);
     await tester.tap(find.text('Tutup'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Salin nomor WhatsApp outlet'),
-      200,
-    );
+    await tester.scrollUntilVisible(find.text('Chat WhatsApp'), 200);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Salin nomor WhatsApp outlet'));
+    await tester.tap(find.text('Chat WhatsApp'));
     await tester.pumpAndSettle();
+    expect(opened.last, Uri.parse('https://wa.me/6281234567890'));
+    expect(copied, isNull);
+    await tester.tap(find.text('Buka peta'));
+    await tester.pumpAndSettle();
+    expect(opened.last.host, 'www.google.com');
+    expect(
+      opened.last.queryParameters['query'],
+      'Sparkleen Laundry, Jl. Contoh No. 1',
+    );
+    await tester.tap(find.text('Telepon'));
+    await tester.pumpAndSettle();
+    expect(opened.last, Uri.parse('tel:+6281234567890'));
     expect(copied, testOutlet.noWa);
+    expect(
+      find.textContaining('Nomor ${testOutlet.noWa} disalin'),
+      findsOneWidget,
+    );
+    ScaffoldMessenger.of(tester.element(find.byType(HomePage)))
+        .removeCurrentSnackBar();
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('15 poin'), -400);
     await tester.tap(find.text('15 poin'));
     await tester.pumpAndSettle();
